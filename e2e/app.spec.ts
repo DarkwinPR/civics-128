@@ -320,3 +320,47 @@ test('path feedback shows the Spanish "why" explanation', async ({ page }) => {
   await page.locator('.choice-btn').first().click();
   await expect(page.locator('.lesson-feedback .why-box')).toBeVisible();
 });
+
+test('listen mode reads every part in order, even if the browser forgets to say it finished', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    (window as unknown as { __spoken: string[] }).__spoken = spoken;
+    let count = 0;
+    const fake = {
+      speaking: false,
+      pending: false,
+      paused: false,
+      getVoices: () => [],
+      cancel() {},
+      pause() {},
+      resume() {},
+      addEventListener() {},
+      speak(u: SpeechSynthesisUtterance) {
+        count += 1;
+        const n = count;
+        setTimeout(() => {
+          spoken.push(u.text);
+          u.onstart?.(new Event('start') as SpeechSynthesisEvent);
+          // The 3rd utterance never reports "end" (a real Chrome bug).
+          if (n !== 3) setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 40);
+        }, 10);
+      },
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
+  });
+  await page.goto('./');
+  await goTo(page, 'audio');
+  await page.locator('[data-pause="3"]').click();
+  await page.locator('[data-audio="play"]').click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.filter((t) => t.startsWith('Question')).length), {
+      timeout: 30_000,
+    })
+    .toBeGreaterThanOrEqual(2);
+  const spoken = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+  expect(spoken[0]).toBe('Question 1.');
+  expect(spoken[2]).toBe('Answer.');
+  expect(spoken).toContain('Republic.');
+  expect(spoken.indexOf('Answer.')).toBeLessThan(spoken.indexOf('Question 2.'));
+});

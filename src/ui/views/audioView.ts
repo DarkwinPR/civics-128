@@ -1,4 +1,12 @@
-import { buildPath, easiestAnswers, findNextStep, joinAnswers, sectionTitle } from '../../domain/learningPath';
+import {
+  buildPath,
+  easiestAnswers,
+  findNextStep,
+  joinAnswers,
+  otherAcceptedAnswers,
+  sectionTitle,
+} from '../../domain/learningPath';
+import { getWhyEs } from '../translation';
 import {
   CIVICS_QUESTIONS,
   displayNumber,
@@ -8,7 +16,7 @@ import {
 } from '../../domain/questions';
 import type { CivicsQuestion, PersistedState } from '../../domain/types';
 import { getLang, t } from '../../i18n';
-import { isSpeechSynthesisSupported, speakText, stopSpeaking } from '../../services/speech';
+import { hasVoiceFor, isSpeechSynthesisSupported, speakSequence, stopSpeaking, type SpeechSegment } from '../../services/speech';
 import { getMostMissed, getPathProgress } from '../../services/storage';
 import { escapeHtml, ICONS } from '../dom';
 
@@ -22,10 +30,63 @@ export interface AudioCallbacks {
 
 type Playlist = 'unit' | 'missed' | '6520' | 'all';
 const PAUSES = [3, 5, 8];
+const OPTIONS_KEY = 'civics128:audioOptions:v1';
+
+interface AudioOptions {
+  pauseSec: number;
+  others: boolean;
+  why: boolean;
+}
+
+function loadOptions(): AudioOptions {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') as Partial<AudioOptions>;
+    return {
+      pauseSec: PAUSES.includes(Number(raw.pauseSec)) ? Number(raw.pauseSec) : 5,
+      others: raw.others !== false,
+      why: raw.why === true,
+    };
+  } catch {
+    return { pauseSec: 5, others: true, why: false };
+  }
+}
+
+/** What is said for each question: number and question, then (after the pause) the answers. */
+export function audioScript(
+  q: CivicsQuestion,
+  number: number,
+  officials: Parameters<typeof easiestAnswers>[1],
+  opts: { others: boolean; why: string | undefined },
+): { question: SpeechSegment[]; answer: SpeechSegment[] } {
+  const answer: SpeechSegment[] = [
+    { text: 'Answer.', pauseAfterMs: 300 },
+    { text: `${joinAnswers(easiestAnswers(q, officials))}.`, pauseAfterMs: 600 },
+  ];
+  const others = opts.others ? otherAcceptedAnswers(q, officials).slice(0, 3) : [];
+  if (others.length) {
+    answer.push({ text: others.length === 1 ? 'Also correct:' : 'Other correct answers:', pauseAfterMs: 250 });
+    answer.push({ text: `${others.map((o) => o.replace(/\s*\([^)]*\)\s*/g, ' ').trim()).join('. ')}.`, pauseAfterMs: 600 });
+  }
+  if (opts.why) answer.push({ text: opts.why, lang: 'es', pauseAfterMs: 400 });
+  return {
+    question: [
+      { text: `Question ${number}.`, pauseAfterMs: 450 },
+      { text: q.question },
+    ],
+    answer,
+  };
+}
 
 export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks): () => void {
   let playlist: Playlist = 'unit';
-  let pauseSec = 5;
+  let options = loadOptions();
+  const saveOptions = () => {
+    try {
+      localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+    } catch {
+      // ignore
+    }
+  };
   let playing = false;
   let index = 0;
   let phase: 'question' | 'pause' | 'answer' = 'question';
@@ -60,11 +121,12 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
     return unit ? sectionTitle(unit.section, getLang()) : '';
   };
 
-  const speak = (text: string, onEnd: () => void) => {
+  const speak = (segments: SpeechSegment[], onEnd: () => void) => {
     const s = callbacks.getState().settings;
     const my = token;
-    speakText(text, {
-      rate: s.speechRate,
+    speakSequence(segments, {
+      // A touch slower than flashcards: easier to follow while driving or cooking.
+      rate: Math.max(0.6, s.speechRate - 0.05),
       voiceURI: s.voiceURI,
       onEnd: () => {
         if (my === token) onEnd();
@@ -98,18 +160,22 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
     if (!playing || !q) return;
     updateMediaSession(q);
     render();
+    const script = audioScript(q, displayNumber(q), officials(), {
+      others: options.others,
+      why: options.why && hasVoiceFor('es') ? getWhyEs(q) : undefined,
+    });
     if (phase === 'question') {
-      speak(q.question, () => {
+      speak(script.question, () => {
         phase = 'pause';
         render();
         timer = window.setTimeout(() => {
           phase = 'answer';
           playStep();
-        }, pauseSec * 1000);
+        }, options.pauseSec * 1000);
       });
     } else if (phase === 'answer') {
-      speak(joinAnswers(easiestAnswers(q, officials())), () => {
-        timer = window.setTimeout(() => goTo(index + 1), 1500);
+      speak(script.answer, () => {
+        timer = window.setTimeout(() => goTo(index + 1), 1800);
       });
     }
   };
@@ -188,7 +254,11 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
         </div>
         <div class="pill-bar" role="group" aria-label="${escapeHtml(t('audio.pauseLabel'))}" style="margin-block-end:1.15rem;">
           <span class="field-hint" style="align-self:center;">${escapeHtml(t('audio.pauseLabel'))}</span>
-          ${PAUSES.map((p) => `<button type="button" class="pill-btn" data-pause="${p}" aria-pressed="${pauseSec === p}">${p} s</button>`).join('')}
+          ${PAUSES.map((p) => `<button type="button" class="pill-btn" data-pause="${p}" aria-pressed="${options.pauseSec === p}">${p} s</button>`).join('')}
+        </div>
+        <div class="audio-options">
+          <label class="audio-option"><input type="checkbox" data-audio-opt="others" ${options.others ? 'checked' : ''} /> ${escapeHtml(t('audio.optOthers'))}</label>
+          <label class="audio-option"><input type="checkbox" data-audio-opt="why" ${options.why ? 'checked' : ''} /> ${escapeHtml(t('audio.optWhy'))}</label>
         </div>
         <article class="question-card audio-card">
           ${
@@ -227,8 +297,16 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
     }
     const ps = target.closest<HTMLElement>('[data-pause]');
     if (ps) {
-      pauseSec = Number(ps.dataset.pause);
+      options = { ...options, pauseSec: Number(ps.dataset.pause) };
+      saveOptions();
       render();
+      return;
+    }
+    const toggle = target.closest<HTMLInputElement>('[data-audio-opt]');
+    if (toggle) {
+      const key = toggle.dataset.audioOpt as 'others' | 'why';
+      options = { ...options, [key]: toggle.checked };
+      saveOptions();
       return;
     }
     const action = target.closest<HTMLElement>('[data-audio]')?.dataset.audio;

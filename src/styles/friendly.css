@@ -1069,3 +1069,22 @@ dialog.welcome-dialog {
   max-block-size: min(70dvh, 34rem);
   overflow-y: auto;
 }
+
+.audio-options {
+  display: grid;
+  gap: 0.4rem;
+  margin-block-end: 1.15rem;
+}
+
+.audio-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.audio-option input {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
