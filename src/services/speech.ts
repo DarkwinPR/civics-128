@@ -66,49 +66,225 @@ export function getEnglishVoices(): SpeechSynthesisVoice[] {
   });
 }
 
-export function stopSpeaking(): void {
-  if (!isSpeechSynthesisSupported()) return;
-  window.speechSynthesis.cancel();
+// ---------------------------------------------------------------------------
+// Text to speech
+//
+// Browsers have a few well-known speech bugs this module works around:
+// - Chrome stops long utterances after ~15 seconds, so text is spoken in
+//   sentence-sized pieces (and kept alive on desktop Chrome).
+// - An utterance that is garbage-collected never fires "end", which used to
+//   stall the listen mode; every utterance in flight is kept referenced and a
+//   watchdog moves on if "end" never arrives.
+// - Android often swallows an utterance queued right after cancel(), so a
+//   short gap is left after cancelling.
+// ---------------------------------------------------------------------------
+
+export type SpeechLang = 'en' | 'es';
+
+export interface SpeechSegment {
+  text: string;
+  /** Default English (the interview language). */
+  lang?: SpeechLang;
+  /** Silence after this segment, in milliseconds. */
+  pauseAfterMs?: number;
 }
 
-export function speakText(
-  text: string,
-  options: {
-    rate?: number;
-    voiceURI?: string;
-    onStart?: () => void;
-    onEnd?: () => void;
-    onError?: () => void;
-  } = {},
-): boolean {
+export interface SpeakOptions {
+  rate?: number;
+  voiceURI?: string;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: () => void;
+  /** Called when each segment starts (index in the segments array). */
+  onSegment?: (index: number) => void;
+}
+
+let queueId = 0;
+const inFlight = new Set<SpeechSynthesisUtterance>();
+let keepAliveTimer: number | undefined;
+
+/** Split text into pieces of at most ~maxLen characters at natural breaks. */
+export function splitForSpeech(text: string, maxLen = 180): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!?;:]+[.!?;:]*["”’)]*\s*/g) ?? [clean];
+  const out: string[] = [];
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    if (sentence.length <= maxLen) {
+      out.push(sentence);
+      continue;
+    }
+    let current = '';
+    for (const part of sentence.split(/\s+/)) {
+      if ((current + ' ' + part).trim().length > maxLen && current) {
+        out.push(current.trim());
+        current = part;
+      } else {
+        current = `${current} ${part}`;
+      }
+    }
+    if (current.trim()) out.push(current.trim());
+  }
+  return out;
+}
+
+const NATURAL_HINTS = /(natural|neural|enhanced|premium|online|siri|samantha|google)/i;
+
+function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
+  if (!isSpeechSynthesisSupported()) return [];
+  return window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+}
+
+/** True when the device has a voice for that language. */
+export function hasVoiceFor(lang: SpeechLang): boolean {
+  return voicesFor(lang).length > 0;
+}
+
+/** The chosen voice if it fits the language, otherwise the most natural-sounding one. */
+export function pickVoice(lang: SpeechLang, voiceURI?: string): SpeechSynthesisVoice | undefined {
+  const voices = voicesFor(lang);
+  if (!voices.length) return undefined;
+  const chosen = voiceURI ? voices.find((v) => v.voiceURI === voiceURI) : undefined;
+  if (chosen) return chosen;
+  const preferredLocales = lang === 'en' ? ['en-us'] : ['es-us', 'es-mx', 'es-419', 'es-es'];
+  const score = (v: SpeechSynthesisVoice) => {
+    const loc = v.lang.toLowerCase().replace('_', '-');
+    let s = 0;
+    const idx = preferredLocales.indexOf(loc);
+    if (idx >= 0) s += 10 - idx;
+    if (NATURAL_HINTS.test(v.name)) s += 4;
+    if (v.default) s += 1;
+    return s;
+  };
+  return [...voices].sort((a, b) => score(b) - score(a))[0];
+}
+
+/** Desktop Chrome/Edge stop speaking after ~15 s unless nudged; mobile must not be nudged. */
+function needsKeepAlive(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /Chrome|Chromium|Edg\//.test(ua) && !/Android|Mobile/.test(ua);
+}
+
+function stopKeepAlive(): void {
+  window.clearInterval(keepAliveTimer);
+  keepAliveTimer = undefined;
+}
+
+export function stopSpeaking(): void {
+  if (!isSpeechSynthesisSupported()) return;
+  queueId += 1;
+  stopKeepAlive();
+  window.speechSynthesis.cancel();
+  inFlight.clear();
+}
+
+/**
+ * Speak several segments in order (questions, answers, a Spanish explanation…),
+ * reliably reporting when everything has been said. Returns false when the
+ * browser cannot speak.
+ */
+export function speakSequence(segments: SpeechSegment[], options: SpeakOptions = {}): boolean {
   if (!isSpeechSynthesisSupported()) {
     options.onError?.();
     return false;
   }
+  const synth = window.speechSynthesis;
+  const wasBusy = synth.speaking || synth.pending;
+  stopSpeaking();
+  const id = queueId;
+  const rate = options.rate ?? 0.95;
 
-  window.speechSynthesis.cancel();
+  const pieces = segments.flatMap((seg, segIndex) => {
+    const chunks = splitForSpeech(seg.text);
+    return chunks.map((text, i) => ({
+      text,
+      lang: seg.lang ?? 'en',
+      segIndex,
+      first: i === 0,
+      pauseAfterMs: i === chunks.length - 1 ? seg.pauseAfterMs ?? 0 : 0,
+    }));
+  });
 
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-US';
-  utterance.rate = options.rate ?? 0.95;
+  let k = 0;
+  let started = false;
+  let gapTimer: number | undefined;
 
-  const voices = getEnglishVoices();
-  const chosen =
-    (options.voiceURI ? voices.find((v) => v.voiceURI === options.voiceURI) : undefined) ??
-    voices.find((v) => v.lang.toLowerCase() === 'en-us' && v.default) ??
-    voices.find((v) => v.lang.toLowerCase() === 'en-us') ??
-    voices[0];
+  const done = () => {
+    if (id !== queueId) return;
+    stopKeepAlive();
+    options.onEnd?.();
+  };
 
-  if (chosen) {
-    utterance.voice = chosen;
+  const speakNext = () => {
+    if (id !== queueId) return;
+    const piece = pieces[k++];
+    if (!piece) {
+      done();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(piece.text);
+    u.lang = piece.lang === 'es' ? 'es-US' : 'en-US';
+    u.rate = rate;
+    const voice = pickVoice(piece.lang, piece.lang === 'en' ? options.voiceURI : undefined);
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    }
+    let finished = false;
+    // Generous estimate of how long the piece takes; past that, move on anyway.
+    const words = piece.text.split(/\s+/).length;
+    const watchdog = window.setTimeout(() => finish(), (words * 520) / Math.max(0.5, rate) + 4000);
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(watchdog);
+      inFlight.delete(u);
+      if (id !== queueId) return;
+      gapTimer = window.setTimeout(speakNext, piece.pauseAfterMs);
+    };
+    u.onstart = () => {
+      if (id !== queueId) return;
+      if (!started) {
+        started = true;
+        options.onStart?.();
+      }
+      if (piece.first) options.onSegment?.(piece.segIndex);
+    };
+    u.onend = finish;
+    u.onerror = (event) => {
+      const err = (event as SpeechSynthesisErrorEvent).error;
+      if (id !== queueId || err === 'interrupted' || err === 'canceled') {
+        finish();
+        return;
+      }
+      finish();
+    };
+    inFlight.add(u);
+    synth.speak(u);
+  };
+
+  if (needsKeepAlive()) {
+    keepAliveTimer = window.setInterval(() => {
+      if (id !== queueId) return stopKeepAlive();
+      if (synth.speaking && !synth.paused) {
+        synth.pause();
+        synth.resume();
+      }
+    }, 9000);
   }
 
-  utterance.onstart = () => options.onStart?.();
-  utterance.onend = () => options.onEnd?.();
-  utterance.onerror = () => options.onError?.();
-
-  window.speechSynthesis.speak(utterance);
+  // Leave Android a moment after cancel() so the first piece is not swallowed.
+  gapTimer = window.setTimeout(speakNext, wasBusy ? 120 : 30);
+  void gapTimer;
   return true;
+}
+
+/** Speak one text in English (questions, answers, sentences). */
+export function speakText(text: string, options: SpeakOptions = {}): boolean {
+  return speakSequence([{ text, lang: 'en' }], options);
 }
 
 export interface ListeningSession {
