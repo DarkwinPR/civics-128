@@ -6,8 +6,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/views.css';
-import './styles/vibrant.css';
-import './styles/friendly.css';
+import './styles/features.css';
 import './styles/apple.css';
 
 import { REPO_URL, reportIssueUrl } from './config';

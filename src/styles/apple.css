@@ -1107,3 +1107,102 @@ h3 {
   background: var(--fill-brand);
   color: #fff;
 }
+
+/* ---------- Segmented control (English tabs) ---------- */
+.pill-bar.segmented {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pill-bar.segmented::-webkit-scrollbar { display: none; }
+.pill-bar.segmented .pill-btn {
+  flex: 1 0 auto;
+  min-block-size: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill-bar.segmented .pill-btn[aria-pressed='true'] {
+  background: light-dark(#fff, #636366);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+/* ---------- Exam HUD: one grouped card ---------- */
+.exam-hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.exam-hud .hud-pill {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.85rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.exam-hud .hud-pill + .hud-pill { border-inline-start: 0.5px solid var(--border); }
+.exam-hud .hud-pill-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+.exam-hud .hud-pill-value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.exam-hud .hud-pill--pass .hud-pill-value { color: var(--success); }
+.exam-hud .hud-pill--miss .hud-pill-value { color: var(--crimson); }
+
+/* ---------- Interview: officer + steps as grouped rows ---------- */
+.mock-officer { font-size: 1rem; line-height: 0; }
+.mock-officer .icon-tile { inline-size: 3.25rem; block-size: 3.25rem; border-radius: 14px; }
+.mock-officer .icon-tile svg { inline-size: 1.7rem; block-size: 1.7rem; }
+.mock-steps {
+  gap: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.mock-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.65rem 0.85rem;
+}
+.mock-steps li + li { box-shadow: inset 0 0.5px 0 var(--border); }
+.mock-steps .icon-tile { flex: none; }
+.officer-dot {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  vertical-align: middle;
+}
+.mock-officer-line { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
+.mock-result-icon { display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; color: #fff; }
+.mock-result.is-pass .mock-result-icon { background: var(--success); }
+.mock-result.is-retry .mock-result-icon { background: var(--gold); }
+.full-interview-icon { font-size: 1rem; line-height: 0; }
+.english-mini .icon-tile { flex: none; }
+.english-streak svg, .english-feedback-title svg { vertical-align: -2px; }

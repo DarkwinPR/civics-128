@@ -305,7 +305,7 @@ export function renderDashboardView(
     }
 
     <section class="surface-card english-mini" aria-labelledby="english-mini-heading">
-      <span class="today-emoji" aria-hidden="true">🗣️</span>
+      ${iconTile('chat', 'green')}
       <div>
         <h2 id="english-mini-heading">${escapeHtml(t('dashboard.englishHeading'))}</h2>
         <p class="field-hint" style="margin:0;">${escapeHtml(t('dashboard.englishSummary', { r: englishRead, rt: READING_SENTENCES.length, w: englishWrite, wt: WRITING_SENTENCES.length }))}</p>
