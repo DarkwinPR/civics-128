@@ -70,5 +70,5 @@ export function getWhyEs(question: CivicsQuestion): string | undefined {
 export function renderWhy(question: CivicsQuestion): string {
   const why = getWhyEs(question);
   if (!why) return '';
-  return `<div class="why-box" lang="es"><p class="why-label">🦅 ${escapeHtml(t('why.label'))}</p><p class="why-text">${escapeHtml(why)}</p></div>`;
+  return `<div class="why-box" lang="es"><p class="why-label">${escapeHtml(t('why.label'))}</p><p class="why-text">${escapeHtml(why)}</p></div>`;
 }

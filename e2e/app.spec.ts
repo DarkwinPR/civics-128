@@ -236,8 +236,8 @@ test('learning path: interview date gives a daily plan', async ({ page }) => {
   await page.locator('#interview-date').fill(date);
   await page.locator('#interview-date').dispatchEvent('change');
   await page.locator('[data-close-dialog]').click();
-  await goTo(page, 'path');
-  await expect(page.locator('.path-plan--ok, .path-plan--tight')).toBeVisible();
+  await goTo(page, 'dashboard');
+  await expect(page.locator('#dashboard-plan-settings')).toContainText(/30|29/);
 });
 
 test('listen mode shows the current section', async ({ page }) => {

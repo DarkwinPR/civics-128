@@ -238,7 +238,7 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
       <div class="study-stage-wrapper">
         <div class="view-header">
           <div>
-            <h1 id="main-heading" tabindex="-1">🎧 ${escapeHtml(t('audio.title'))}</h1>
+            <h1 id="main-heading" tabindex="-1">${escapeHtml(t('audio.title'))}</h1>
             <p class="view-lead">${escapeHtml(t('audio.lead'))}</p>
           </div>
         </div>
@@ -266,7 +266,7 @@ export function mountAudioView(container: HTMLElement, callbacks: AudioCallbacks
               ? `<p class="question-section-label">${escapeHtml(t('audio.position', { n: index + 1, total: items.length }))}</p>
                  <h2 class="question-stem" lang="en"><span class="badge badge--number">${displayNumber(q)}</span> ${escapeHtml(q.question)}</h2>
                  <p class="audio-phase">${escapeHtml(playing ? t(`audio.phase.${phase}`) : t('audio.paused'))}</p>
-                 ${phase === 'answer' ? `<p class="easiest-answer"><span class="easiest-label">💡 ${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, callbacks.getState().settings.officials)))}</span></p>` : ''}`
+                 ${phase === 'answer' ? `<p class="easiest-answer"><span class="easiest-label">${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, callbacks.getState().settings.officials)))}</span></p>` : ''}`
               : `<p>${escapeHtml(items.length === 0 && playlist === 'missed' ? t('audio.emptyMissed') : t('audio.ready'))}</p>`
           }
           <div class="audio-controls">

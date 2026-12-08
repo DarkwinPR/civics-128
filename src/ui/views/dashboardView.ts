@@ -12,19 +12,24 @@ import { getLang, locale, t } from '../../i18n';
 import {
   buildPath,
   buildStudyPlan,
+  countLessons,
   countLessonsDone,
   findNextStep,
   sectionTitle,
   stepsRemaining,
 } from '../../domain/learningPath';
 import { mascotSvg } from '../mascot';
+import { iconTile, lineIcon, progressRings } from '../icons';
+import { requestStartNextLesson, requestStartReview } from './pathView';
 import { dismissInstall, installMode, promptInstall } from '../../services/install';
 import type { AppView, PersistedState } from '../../domain/types';
 import { READING_SENTENCES, WRITING_SENTENCES } from '../../domain/englishTest';
 import {
   countEnglishMastered,
+  getEnglishProgress,
   getMostMissed,
   getPathProgress,
+  localDayKey,
   getQuestionProgress,
   getStreak,
   getTodayCount,
@@ -94,52 +99,114 @@ export function renderDashboardView(
   const next = findNextStep(allUnits, pathProgress);
   const nextUnit = next ? allUnits[next.unitIndex] : undefined;
   const plan = buildStudyPlan(state.settings.interviewDate, stepsRemaining(allUnits, pathProgress));
-  const hour = new Date().getHours();
-  const greeting = t(hour < 12 ? 'home.morning' : hour < 19 ? 'home.afternoon' : 'home.evening');
-  const nextText = !next
-    ? t('home.pathDone')
-    : next.lessonIndex === -1
-      ? t('home.nextExam', { unit: sectionTitle(nextUnit!.section, getLang()) })
-      : countLessonsDone(allUnits, pathProgress) === 0
-        ? t('home.firstLesson')
-        : t('home.nextLesson', { n: next.lessonIndex + 1, unit: sectionTitle(nextUnit!.section, getLang()) });
+  const totalLessons = countLessons(allUnits);
+  const lessonsDone = countLessonsDone(allUnits, pathProgress);
+  const englishTotal = READING_SENTENCES.length + WRITING_SENTENCES.length;
+  const english = getEnglishProgress(state);
+  const today = localDayKey();
+  const englishToday = [english.reading, english.writing, english.interview].some((part) =>
+    Object.values(part).some((p) => p.lastPracticedAt && localDayKey(new Date(p.lastPracticedAt)) === today),
+  );
+  const reviewDone = pathProgress.reviewDoneOn === today || dueCount === 0;
+  const unitLessonsDone = nextUnit ? nextUnit.lessons.filter((l) => pathProgress.lessonsDone[l.id]).length : 0;
+  const dateLabel = new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const chevron = `<span class="row-chevron">${lineIcon('chevron', 16, 2.4)}</span>`;
+  const doneMark = `<span class="row-done">${lineIcon('check', 18, 2.6)}</span>`;
+  const planText = plan
+    ? plan.status === 'done'
+      ? t('path.planDone', { days: plan.daysLeft })
+      : plan.status === 'past'
+        ? t('path.planPast')
+        : plan.perDay === 1
+          ? t('home.planShortOne')
+          : t('home.planShort', { days: plan.daysLeft, perDay: plan.perDay })
+    : t('home.planNone');
 
   container.innerHTML = `
     <div class="home-layout">
-    <h1 id="main-heading" class="visually-hidden" tabindex="-1">${escapeHtml(t('title.dashboard'))}</h1>
-    <section class="home-hello" aria-label="${escapeHtml(greeting)}">
-      ${mascotSvg(todayCount >= goal ? 'flag' : 'wave', 124)}
-      <p class="home-bubble"><strong>${escapeHtml(greeting)}</strong><br />${escapeHtml(nextText)}${todayCount >= goal ? ` ${escapeHtml(t('home.goalDone'))}` : ''}</p>
+    <header class="large-header">
+      <div>
+        <p class="large-eyebrow">${escapeHtml(dateLabel)}</p>
+        <h1 id="main-heading" class="large-title" tabindex="-1">${escapeHtml(t('title.dashboard'))}</h1>
+      </div>
+      <span class="avatar-eagle" aria-hidden="true">${mascotSvg(todayCount >= goal ? 'flag' : 'stand', 40)}</span>
+    </header>
+
+    <section class="card ring-card" aria-label="${escapeHtml(t('home.ringsAria'))}">
+      ${progressRings([
+        { value: goal ? todayCount / goal : 0, color: 'var(--ring-goal)' },
+        { value: totalLessons ? lessonsDone / totalLessons : 0, color: 'var(--ring-path)' },
+        { value: englishTotal ? (englishRead + englishWrite) / englishTotal : 0, color: 'var(--ring-english)' },
+      ])}
+      <dl class="ring-legend">
+        <div><dt class="ring-goal">${escapeHtml(t('home.ringGoal'))}</dt><dd>${Math.min(todayCount, goal)}<small>/${goal} ${escapeHtml(t('home.ringGoalUnit'))}</small></dd></div>
+        <div><dt class="ring-path">${escapeHtml(t('home.ringPath'))}</dt><dd>${totalLessons ? Math.round((lessonsDone / totalLessons) * 100) : 0}<small>%</small></dd></div>
+        <div><dt class="ring-english">${escapeHtml(t('home.ringEnglish'))}</dt><dd>${englishRead + englishWrite}<small>/${englishTotal} ${escapeHtml(t('home.ringEnglishUnit'))}</small></dd></div>
+      </dl>
     </section>
-    <button type="button" class="btn btn--primary home-cta" data-go="path">${escapeHtml(t('dashboard.studyToday'))}</button>
 
-    <div class="home-tiles">
-      <div class="home-tile">
-        <span class="home-tile-value"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/></svg>${streak}</span>
-        <span>${escapeHtml(streak === 1 ? t('dashboard.streakOne') : t('dashboard.streakMany'))}</span>
-      </div>
-      <div class="home-tile">
-        <span class="home-tile-value">${readinessPct}%</span>
-        <span>${escapeHtml(t('home.ready'))}</span>
-      </div>
-    </div>
+    <section class="card continue-card" aria-labelledby="continue-title">
+      <p class="card-eyebrow">${escapeHtml(next ? t('home.continue') : t('home.pathDoneShort'))}</p>
+      <h2 id="continue-title">${escapeHtml(nextUnit ? sectionTitle(nextUnit.section, getLang()) : t('home.pathDone'))}</h2>
+      ${
+        next && nextUnit
+          ? `<p class="card-sub">${escapeHtml(
+              next.lessonIndex === -1
+                ? t('home.continueExam')
+                : t('home.continueLesson', { n: next.lessonIndex + 1, total: nextUnit.lessons.length }),
+            )}</p>
+            <progress class="thin-progress" max="${nextUnit.lessons.length}" value="${unitLessonsDone}" aria-label="${escapeHtml(t('home.unitProgress', { done: unitLessonsDone, total: nextUnit.lessons.length }))}"></progress>`
+          : ''
+      }
+      <button type="button" class="btn btn--primary btn--block home-cta" data-continue>${escapeHtml(next ? (next.lessonIndex === -1 ? t('home.continueExamBtn') : t('home.continueBtn')) : t('home.reviewBtn'))}</button>
+    </section>
 
-    ${
-      plan
-        ? `<div class="path-plan path-plan--${plan.status}"><span aria-hidden="true">📅</span><p>${escapeHtml(
-            plan.status === 'done'
-              ? t('path.planDone', { days: plan.daysLeft })
-              : plan.status === 'past'
-                ? t('path.planPast')
-                : t(`path.plan.${plan.status}`, { days: plan.daysLeft, steps: plan.stepsLeft, perDay: plan.perDay }),
-          )}</p></div>`
-        : `<div class="path-plan path-plan--empty"><span aria-hidden="true">📅</span><p>${escapeHtml(t('path.planAsk'))}</p><button type="button" class="btn btn--secondary" id="dashboard-plan-settings">${escapeHtml(t('path.planSet'))}</button></div>`
-    }
+    <h2 class="group-title">${escapeHtml(t('home.todayTitle'))}</h2>
+    <ul class="group-list" role="list">
+      <li>
+        <button type="button" class="group-row" id="smart-review-btn" ${dueCount === 0 ? 'disabled' : ''}>
+          ${iconTile('repeat', 'green')}
+          <span class="row-text">${escapeHtml(t('path.todayReview'))}<small>${escapeHtml(dueCount ? t('path.todayReviewDetail', { n: Math.min(dueCount, 10) }) : t('path.todayReviewNone'))}</small></span>
+          ${reviewDone ? doneMark : chevron}
+        </button>
+      </li>
+      <li>
+        <button type="button" class="group-row" data-go="path">
+          ${iconTile('book', 'blue')}
+          <span class="row-text">${escapeHtml(t('home.rowPath'))}<small>${escapeHtml(t('path.summary', { done: lessonsDone, total: totalLessons }))}</small></span>
+          ${chevron}
+        </button>
+      </li>
+      <li>
+        <button type="button" class="group-row" data-go="english">
+          ${iconTile('chat', 'orange')}
+          <span class="row-text">${escapeHtml(t('path.todayEnglish'))}<small>${escapeHtml(t('path.todayEnglishDetail'))}</small></span>
+          ${englishToday ? doneMark : chevron}
+        </button>
+      </li>
+    </ul>
+
+    <ul class="group-list" role="list">
+      <li>
+        <button type="button" class="group-row" id="dashboard-plan-settings">
+          ${iconTile('calendar', 'red')}
+          <span class="row-text">${escapeHtml(plan ? t('home.interviewIn', { days: Math.max(0, plan.daysLeft) }) : t('settings.interviewDate'))}<small>${escapeHtml(planText)}</small></span>
+          ${chevron}
+        </button>
+      </li>
+      <li>
+        <button type="button" class="group-row" data-go="exam">
+          ${iconTile('person', 'purple')}
+          <span class="row-text">${escapeHtml(t('mock.fullCardTitle'))}<small>${escapeHtml(t('home.interviewSub'))}</small></span>
+          ${chevron}
+        </button>
+      </li>
+    </ul>
 
     ${
       install !== 'none'
-        ? `<section class="install-card" aria-labelledby="install-heading">
-            <span class="install-icon" aria-hidden="true">📲</span>
+        ? `<section class="card install-card" aria-labelledby="install-heading">
+            ${iconTile('phone', 'blue')}
             <div>
               <h2 id="install-heading">${escapeHtml(t('install.title'))}</h2>
               <p>${escapeHtml(install === 'ios' ? t('install.iosSteps') : t('install.lead'))}</p>
@@ -152,21 +219,10 @@ export function renderDashboardView(
         : ''
     }
 
-    <div class="home-tiles">
-      <div class="home-tile">
-        <span class="home-tile-value">${Math.min(todayCount, goal)}/${goal}</span>
-        <span>${escapeHtml(todayCount >= goal ? t('dashboard.goalReached') : t('dashboard.questionsToday'))}</span>
-      </div>
-      <button type="button" class="home-tile home-tile--action" id="smart-review-btn" ${dueCount === 0 ? 'disabled' : ''}>
-        <span class="home-tile-value">${dueCount}</span>
-        <span>${escapeHtml(dueCount > 0 ? t('home.dueTap') : t('dashboard.dueLabel'))}</span>
-      </button>
-    </div>
-
     ${
       unconfiguredStateCount > 0
         ? `
-      <div class="notice notice--gold" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;margin-block-end:1.25rem;">
+      <div class="notice notice--gold home-notice">
         <span>
           <strong>${escapeHtml(t('dashboard.personalizeTitle'))}</strong> ${escapeHtml(t('dashboard.personalizeBody', { count: unconfiguredStateCount }))}
         </span>
@@ -177,6 +233,8 @@ export function renderDashboardView(
     `
         : ''
     }
+
+    <p class="streak-line">${lineIcon('star', 16, 2)} ${escapeHtml(t('home.streakLine', { n: streak, pct: readinessPct }))}</p>
     </div>
 
     <h2 class="home-section-title">${escapeHtml(t('home.progressTitle'))}</h2>
@@ -310,7 +368,7 @@ export function renderDashboardView(
         }
       </section>
     </div>
-    <p class="home-share"><a class="btn btn--secondary" href="${shareHref}" target="_blank" rel="noopener noreferrer">💬 ${escapeHtml(t('share.whatsapp'))}</a> <span class="field-hint">${escapeHtml(t('dashboard.shareHelp'))}</span></p>
+    <p class="home-share"><a class="btn btn--secondary" href="${shareHref}" target="_blank" rel="noopener noreferrer">${lineIcon('share', 18, 2)} ${escapeHtml(t('share.whatsapp'))}</a> <span class="field-hint">${escapeHtml(t('dashboard.shareHelp'))}</span></p>
   `;
 
   container.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((btn) => {
@@ -324,17 +382,24 @@ export function renderDashboardView(
     callbacks.onOpenSettings();
   });
 
+  container.querySelector('[data-continue]')?.addEventListener('click', () => {
+    if (next) requestStartNextLesson();
+    callbacks.onNavigate(next ? 'path' : 'flashcards', next ? undefined : { filterDue: true });
+  });
+
   container.querySelector('#install-btn')?.addEventListener('click', () => {
     void promptInstall();
   });
   container.querySelector('#install-later')?.addEventListener('click', () => dismissInstall());
 
   container.querySelector('#dashboard-plan-settings')?.addEventListener('click', () => {
-    callbacks.onOpenSettings();
+    if (plan) callbacks.onNavigate('path');
+    else callbacks.onOpenSettings();
   });
 
   container.querySelector('#smart-review-btn')?.addEventListener('click', () => {
-    callbacks.onNavigate('flashcards', { filterDue: true });
+    requestStartReview();
+    callbacks.onNavigate('path');
   });
 
   container.querySelector('#drill-review-btn')?.addEventListener('click', () => {
