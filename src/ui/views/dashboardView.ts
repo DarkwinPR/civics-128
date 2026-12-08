@@ -19,6 +19,7 @@ import {
   stepsRemaining,
 } from '../../domain/learningPath';
 import { mascotSvg } from '../mascot';
+import { weeklySummary } from '../../domain/weekly';
 import { iconTile, lineIcon, progressRings } from '../icons';
 import { requestStartNextLesson, requestStartReview } from './pathView';
 import { dismissInstall, installMode, promptInstall } from '../../services/install';
@@ -238,6 +239,7 @@ export function renderDashboardView(
     </div>
 
     <h2 class="home-section-title">${escapeHtml(t('home.progressTitle'))}</h2>
+    ${renderWeekChart(state)}
     <section class="stats-grid" aria-label="${escapeHtml(t('dashboard.statsAria'))}">
       <div class="stat-card stat-card--blue">
         <span class="stat-icon">${ICONS.target}</span>
@@ -413,4 +415,49 @@ export function renderDashboardView(
   container.querySelector('#drill-6520-btn')?.addEventListener('click', () => {
     callbacks.onNavigate('flashcards', { filter6520: true });
   });
+}
+
+function renderWeekChart(state: PersistedState): string {
+  const week = weeklySummary(state.activity);
+  const peak = Math.max(1, ...week.days.map((d) => d.count), week.previousAverage);
+  const scale = peak * 1.1;
+  const change =
+    week.changePct === null
+      ? t('home.weekFirst')
+      : week.changePct > 0
+        ? t('home.weekUp', { pct: week.changePct })
+        : week.changePct < 0
+          ? t('home.weekDown', { pct: Math.abs(week.changePct) })
+          : t('home.weekSame');
+  const trend = week.changePct === null ? '' : week.changePct >= 0 ? 'is-up' : 'is-down';
+  const bars = week.days
+    .map((d) => {
+      const short = d.date.toLocaleDateString(locale(), { weekday: 'narrow' });
+      const long = d.date.toLocaleDateString(locale(), { weekday: 'long' });
+      const h = d.count ? Math.max(4, (d.count / scale) * 100) : 0;
+      return `<li class="week-bar${d.isToday ? ' is-today' : ''}" aria-label="${escapeHtml(t('home.weekDay', { day: long, n: d.count }))}">
+          <span class="week-bar-track"><span class="week-bar-fill" style="block-size:${h.toFixed(1)}%"></span></span>
+          <span class="week-bar-day" aria-hidden="true">${escapeHtml(short)}</span>
+        </li>`;
+    })
+    .join('');
+  const avgLine =
+    week.previousAverage > 0
+      ? `<span class="week-avg" style="--avg:${(week.previousAverage / scale).toFixed(3)}"><span>${escapeHtml(t('home.weekAvg'))}</span></span>`
+      : '';
+  return `
+    <section class="surface-card week-card" aria-labelledby="week-heading">
+      <div class="week-head">
+        <div>
+          <h3 id="week-heading" class="week-eyebrow">${escapeHtml(t('home.weekTitle'))}</h3>
+          <p class="week-total">${escapeHtml(t('home.weekTotal', { n: week.total }))}</p>
+          <p class="week-change ${trend}">${escapeHtml(change)}</p>
+          <p class="week-active">${escapeHtml(t('home.weekActive', { n: week.activeDays }))}</p>
+        </div>
+      </div>
+      <div class="week-plot">
+        <ol class="week-bars" aria-label="${escapeHtml(t('home.weekAria'))}">${bars}</ol>
+        ${avgLine}
+      </div>
+    </section>`;
 }
