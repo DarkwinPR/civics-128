@@ -20,6 +20,8 @@ import {
 } from '../../domain/learningPath';
 import { mascotSvg } from '../mascot';
 import { weeklySummary } from '../../domain/weekly';
+import { computeAchievements, longestStreak } from '../../domain/achievements';
+import { openDiplomaDialog, type DiplomaInfo } from '../components/diplomaDialog';
 import { iconTile, lineIcon, progressRings } from '../icons';
 import { requestStartNextLesson, requestStartReview } from './pathView';
 import { dismissInstall, installMode, promptInstall } from '../../services/install';
@@ -105,6 +107,27 @@ export function renderDashboardView(
   const englishTotal = READING_SENTENCES.length + WRITING_SENTENCES.length;
   const english = getEnglishProgress(state);
   const today = localDayKey();
+  const unitsPassedCount = allUnits.filter((u) => pathProgress.unitsPassed[u.id]).length;
+  const achievements = computeAchievements({
+    lessonsDone,
+    totalLessons,
+    unitsPassed: unitsPassedCount,
+    totalUnits: allUnits.length,
+    mastered,
+    totalQuestions: total,
+    bestStreak: Math.max(streak, longestStreak(state.activity)),
+    examsPassed,
+    englishMastered: englishRead + englishWrite,
+  });
+  const diploma: DiplomaInfo | null =
+    allUnits.length > 0 && unitsPassedCount === allUnits.length
+      ? {
+          questions: CIVICS_QUESTIONS.length,
+          units: allUnits.length,
+          version,
+          completedAt: Object.values(pathProgress.unitsPassed).sort().at(-1) ?? new Date().toISOString(),
+        }
+      : null;
   const englishToday = [english.reading, english.writing, english.interview].some((part) =>
     Object.values(part).some((p) => p.lastPracticedAt && localDayKey(new Date(p.lastPracticedAt)) === today),
   );
@@ -239,7 +262,9 @@ export function renderDashboardView(
     </div>
 
     <h2 class="home-section-title">${escapeHtml(t('home.progressTitle'))}</h2>
+    ${diploma ? renderDiplomaCard() : ''}
     ${renderWeekChart(state)}
+    ${renderAchievements(achievements)}
     <section class="stats-grid" aria-label="${escapeHtml(t('dashboard.statsAria'))}">
       <div class="stat-card stat-card--blue">
         <span class="stat-icon">${ICONS.target}</span>
@@ -393,6 +418,9 @@ export function renderDashboardView(
     void promptInstall();
   });
   container.querySelector('#install-later')?.addEventListener('click', () => dismissInstall());
+  container.querySelector('[data-diploma]')?.addEventListener('click', () => {
+    if (diploma) openDiplomaDialog(diploma);
+  });
 
   container.querySelector('#dashboard-plan-settings')?.addEventListener('click', () => {
     if (plan) callbacks.onNavigate('path');
@@ -459,5 +487,41 @@ function renderWeekChart(state: PersistedState): string {
         <ol class="week-bars" aria-label="${escapeHtml(t('home.weekAria'))}">${bars}</ol>
         ${avgLine}
       </div>
+    </section>`;
+}
+
+function renderDiplomaCard(): string {
+  return `
+    <section class="surface-card diploma-card" aria-labelledby="diploma-card-title">
+      ${iconTile('trophy', 'orange')}
+      <div>
+        <h3 id="diploma-card-title">${escapeHtml(t('diploma.cardTitle'))}</h3>
+        <p class="field-hint">${escapeHtml(t('diploma.cardBody'))}</p>
+        <button type="button" class="btn btn--primary" data-diploma>${escapeHtml(t('diploma.open'))}</button>
+      </div>
+    </section>`;
+}
+
+function renderAchievements(list: ReturnType<typeof computeAchievements>): string {
+  const earned = list.filter((a) => a.done).length;
+  const items = list
+    .map((a) => {
+      const name = t(`ach.${a.id}`, { n: a.goal });
+      const aria = a.done ? t('ach.doneAria', { name }) : t('ach.progressAria', { name, value: a.value, goal: a.goal });
+      const pct = a.goal ? a.value / a.goal : 0;
+      return `<li class="ach${a.done ? ' is-done' : ''}" aria-label="${escapeHtml(aria)}">
+          <span class="ach-medal icon-tile--${a.done ? a.color : 'gray'}" style="--p:${pct.toFixed(3)}" aria-hidden="true">${lineIcon(a.icon, 22, 2)}</span>
+          <span class="ach-name" aria-hidden="true">${escapeHtml(name)}</span>
+          <span class="ach-sub" aria-hidden="true">${a.done ? lineIcon('check', 12, 3) : `${a.value}/${a.goal}`}</span>
+        </li>`;
+    })
+    .join('');
+  return `
+    <section class="surface-card ach-card" aria-labelledby="ach-heading">
+      <div class="ach-head">
+        <h3 id="ach-heading">${escapeHtml(t('ach.title'))}</h3>
+        <span class="field-hint">${escapeHtml(t('ach.count', { n: earned, total: list.length }))}</span>
+      </div>
+      <ul class="ach-row">${items}</ul>
     </section>`;
 }
