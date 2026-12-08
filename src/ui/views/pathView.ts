@@ -3,7 +3,6 @@ import {
   answerStep,
   buildChoice,
   buildPath,
-  buildStudyPlan,
   checkpointPassed,
   CHECKPOINT_PASS,
   countLessons,
@@ -23,7 +22,6 @@ import {
   pickCheckpoint,
   sectionTitle,
   seededRandom,
-  stepsRemaining,
   type Choice,
   type LessonSession,
   type PathUnit,
@@ -46,15 +44,14 @@ import {
   type ListeningSession,
 } from '../../services/speech';
 import {
-  getEnglishProgress,
   getPathProgress,
   getQuestionProgress,
   isDueForReview,
-  localDayKey,
 } from '../../services/storage';
 import { announce } from '../announcer';
 import { escapeHtml, ICONS } from '../dom';
 import { mascotSvg } from '../mascot';
+import { lineIcon } from '../icons';
 import { renderTranslationToggle, renderWhy } from '../translation';
 
 export interface PathCallbacks {
@@ -85,7 +82,16 @@ interface Feedback {
 }
 
 const REVIEW_SIZE = 10;
-const LOCK_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+/** Set by "Continue lesson" on Home: the path opens straight into the next step. */
+let pendingStart: 'next' | 'review' | null = null;
+export function requestStartNextLesson(): void {
+  pendingStart = 'next';
+}
+/** Set by "Quick review" on Home. */
+export function requestStartReview(): void {
+  pendingStart = 'review';
+}
 
 /**
  * The lesson in progress survives re-renders of the app shell (language switch,
@@ -144,60 +150,34 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
   // Map
   // -------------------------------------------------------------------------
 
-  const renderPlan = (allUnits: PathUnit[]) => {
-    const state = callbacks.getState();
-    const plan = buildStudyPlan(state.settings.interviewDate, stepsRemaining(allUnits, getPathProgress(state)));
-    if (!plan) {
-      return `
-        <div class="path-plan path-plan--empty">
-          <span aria-hidden="true">📅</span>
-          <p>${escapeHtml(t('path.planAsk'))}</p>
-          <button type="button" class="btn btn--secondary" data-path="settings">${escapeHtml(t('path.planSet'))}</button>
-        </div>`;
-    }
-    const msg =
-      plan.status === 'done'
-        ? t('path.planDone', { days: plan.daysLeft })
-        : plan.status === 'past'
-          ? t('path.planPast')
-          : t(`path.plan.${plan.status}`, { days: plan.daysLeft, steps: plan.stepsLeft, perDay: plan.perDay });
+  const trackRow = (opts: {
+    state: 'done' | 'next' | 'locked';
+    icon: 'lesson' | 'exam';
+    title: string;
+    sub: string;
+    attrs: string;
+    label: string;
+  }) => {
+    const dot =
+      opts.state === 'done'
+        ? `<span class="track-dot track-dot--done">${lineIcon('check', 14, 3)}</span>`
+        : opts.state === 'next'
+          ? '<span class="track-dot track-dot--next"></span>'
+          : `<span class="track-dot track-dot--locked">${lineIcon(opts.icon === 'exam' ? 'flag' : 'lock', 13, 2.2)}</span>`;
+    const trail =
+      opts.state === 'next'
+        ? `<span class="pill-start">${escapeHtml(t('path.start'))}</span>`
+        : opts.state === 'done'
+          ? `<span class="row-done-muted">${lineIcon('check', 16, 2.4)}</span>`
+          : '';
     return `
-      <div class="path-plan path-plan--${plan.status}">
-        <span aria-hidden="true">${plan.status === 'behind' ? '⏰' : plan.status === 'tight' ? '💪' : '📅'}</span>
-        <p>${escapeHtml(msg)}</p>
-      </div>`;
-  };
-
-  const renderToday = (allUnits: PathUnit[]) => {
-    const state = callbacks.getState();
-    const progress = getPathProgress(state);
-    const today = localDayKey();
-    const due = dueIds();
-    const reviewDone = progress.reviewDoneOn === today || due.length === 0;
-    const lessonDoneToday = Object.values(progress.lessonsDone).some((d) => localDayKey(new Date(d)) === today);
-    const english = getEnglishProgress(state);
-    const englishDone = [english.reading, english.writing, english.interview].some((part) =>
-      Object.values(part).some((p) => p.lastPracticedAt && localDayKey(new Date(p.lastPracticedAt)) === today),
-    );
-    const next = findNextStep(allUnits, progress);
-    const allDone = reviewDone && lessonDoneToday && englishDone;
-
-    const step = (done: boolean, icon: string, label: string, detail: string, action: string, cta: string, disabled = false) => `
-      <li class="today-step ${done ? 'is-done' : ''}">
-        <span class="today-step-icon" aria-hidden="true">${done ? '✅' : icon}</span>
-        <span class="today-step-text"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(detail)}</span></span>
-        ${done ? `<span class="visually-hidden">${escapeHtml(t('path.stepDone'))}</span>` : `<button type="button" class="btn btn--primary" data-path="${action}" ${disabled ? 'disabled' : ''}>${escapeHtml(cta)}</button>`}
+      <li class="track-row track-row--${opts.state}">
+        <button type="button" class="group-row" ${opts.attrs} ${opts.state === 'locked' ? 'disabled' : ''} aria-label="${escapeHtml(opts.label)}">
+          ${dot}
+          <span class="row-text">${escapeHtml(opts.title)}<small>${escapeHtml(opts.sub)}</small></span>
+          ${trail}
+        </button>
       </li>`;
-
-    return `
-      <section class="surface-card today-session" aria-labelledby="today-heading">
-        <h2 id="today-heading">${escapeHtml(allDone ? t('path.todayAllDone') : t('path.todayTitle'))}</h2>
-        <ol class="today-steps" role="list">
-          ${step(reviewDone, '🔁', t('path.todayReview'), due.length ? t('path.todayReviewDetail', { n: Math.min(due.length, REVIEW_SIZE) }) : t('path.todayReviewNone'), 'review', t('path.start'))}
-          ${step(lessonDoneToday, '⭐', t('path.todayLesson'), next ? t('path.todayLessonDetail') : t('path.pathFinished'), 'next', t('path.start'), !next)}
-          ${step(englishDone, '🗣️', t('path.todayEnglish'), t('path.todayEnglishDetail'), 'english', t('path.go'))}
-        </ol>
-      </section>`;
   };
 
   const renderUnit = (allUnits: PathUnit[], unit: PathUnit, u: number) => {
@@ -212,50 +192,49 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
       return q && isDynamicUnconfigured(q, officials());
     }).length;
 
-    const nodes = unit.lessons
+    const rows = unit.lessons
       .map((lesson, l) => {
         const st = lessonState(allUnits, u, l, progress);
         const nums = lesson.questionIds.map((id) => findQuestionById(id)).filter(Boolean) as CivicsQuestion[];
         const range = nums.length ? `${displayNumber(nums[0]!)}–${displayNumber(nums[nums.length - 1]!)}` : '';
-        const label = t('path.lessonLabel', { n: l + 1, range });
-        return `
-          <li class="path-node path-node--${st}" style="--offset:${[0, 1, 2, 1][l % 4]}">
-            <button type="button" class="path-node-btn" data-path="lesson" data-unit="${u}" data-lesson="${l}"
-              ${st === 'locked' ? 'disabled' : ''} aria-label="${escapeHtml(`${label} · ${t(`path.state.${st}`)}`)}">
-              <span aria-hidden="true">${st === 'done' ? '✓' : st === 'locked' ? LOCK_ICON : '★'}</span>
-            </button>
-            <span class="path-node-label">${escapeHtml(label)}${st === 'next' ? ` <strong>${escapeHtml(t('path.startHere'))}</strong>` : ''}</span>
-          </li>`;
+        return trackRow({
+          state: st,
+          icon: 'lesson',
+          title: t('path.lessonTitle', { n: l + 1 }),
+          sub: t('path.lessonRange', { range }),
+          attrs: `data-path="lesson" data-unit="${u}" data-lesson="${l}"`,
+          label: `${t('path.lessonLabel', { n: l + 1, range })} · ${t(`path.state.${st}`)}`,
+        });
       })
       .join('');
-
     const checkpointState = complete ? 'done' : checkpointReady ? 'next' : 'locked';
+    const status = complete
+      ? `<span class="group-title-status group-title-status--ok">${escapeHtml(t('path.unitPassed'))}</span>`
+      : `<span class="group-title-status">${escapeHtml(t('path.unitCount', { done, total: unit.lessons.length }))}</span>`;
+
     return `
       <section class="path-unit ${open ? '' : 'is-locked'} ${complete ? 'is-complete' : ''}" aria-labelledby="unit-${u}-title">
-        <header class="path-unit-banner">
-          <div>
-            <p class="path-unit-eyebrow">${escapeHtml(t('path.unitLabel', { n: u + 1 }))} · ${escapeHtml(t(`category.${unit.category}`))}</p>
-            <h2 id="unit-${u}-title">${escapeHtml(sectionTitle(unit.section, lang()))}</h2>
-            <p class="path-unit-meta">${escapeHtml(t('path.unitMeta', { q: unit.questionIds.length, done, total: unit.lessons.length }))}</p>
-          </div>
-          ${open && !complete ? mascotSvg('stand', 76) : complete ? '<span class="path-unit-trophy" aria-hidden="true">🏆</span>' : ''}
-        </header>
+        <h2 class="group-title" id="unit-${u}-title">
+          <span>${escapeHtml(t('path.unitLabel', { n: u + 1 }))} · ${escapeHtml(sectionTitle(unit.section, lang()))}</span>
+          ${status}
+        </h2>
+        <ol class="group-list track" role="list">
+          ${rows}
+          ${trackRow({
+            state: checkpointState,
+            icon: 'exam',
+            title: t('path.checkpoint'),
+            sub: t('path.checkpointSub', { pct: Math.round(CHECKPOINT_PASS * 100) }),
+            attrs: `data-path="checkpoint" data-unit="${u}"`,
+            label: `${t('path.checkpoint')} · ${t(`path.state.${checkpointState}`)}`,
+          })}
+        </ol>
         ${
           open && !complete && !checkpointReady
-            ? `<button type="button" class="btn btn--ghost path-skip" data-path="checkpoint" data-unit="${u}">${escapeHtml(t('path.skipTest'))}</button>`
+            ? `<button type="button" class="link-row path-skip" data-path="checkpoint" data-unit="${u}">${escapeHtml(t('path.skipTest'))}</button>`
             : ''
         }
-        ${unconfigured && open ? `<p class="notice notice--gold path-unit-note">${escapeHtml(t('path.unconfigured', { n: unconfigured }))} <button type="button" class="btn btn--ghost" data-path="settings">${escapeHtml(t('path.planSet'))}</button></p>` : ''}
-        <ol class="path-nodes" role="list">
-          ${nodes}
-          <li class="path-node path-node--checkpoint path-node--${checkpointState}" style="--offset:1">
-            <button type="button" class="path-node-btn" data-path="checkpoint" data-unit="${u}" ${checkpointState === 'next' ? '' : 'disabled'}
-              aria-label="${escapeHtml(`${t('path.checkpoint')} · ${t(`path.state.${checkpointState}`)}`)}">
-              <span aria-hidden="true">${complete ? '🏆' : checkpointState === 'next' ? '🏁' : LOCK_ICON}</span>
-            </button>
-            <span class="path-node-label">${escapeHtml(t('path.checkpoint'))}${checkpointState === 'next' ? ` <strong>${escapeHtml(t('path.startHere'))}</strong>` : ''}</span>
-          </li>
-        </ol>
+        ${unconfigured && open ? `<p class="group-footnote">${escapeHtml(t('path.unconfigured', { n: unconfigured }))} <button type="button" class="link-inline" data-path="settings">${escapeHtml(t('path.planSet'))}</button></p>` : ''}
       </section>`;
   };
 
@@ -265,25 +244,19 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
     const total = countLessons(allUnits);
     const done = countLessonsDone(allUnits, progress);
     const unitsDone = allUnits.filter((u) => isUnitComplete(u, progress)).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
     return `
-      <div class="view-header">
+      <header class="large-header">
         <div>
-          <h1 id="main-heading" tabindex="-1">${escapeHtml(t('path.title'))}</h1>
-          <p class="view-lead">${escapeHtml(t('path.lead'))}</p>
+          <p class="large-eyebrow">${escapeHtml(t('path.summaryUnits', { done: unitsDone, total: allUnits.length }))}</p>
+          <h1 id="main-heading" class="large-title" tabindex="-1">${escapeHtml(t('path.title'))}</h1>
         </div>
-      </div>
-      <div class="path-summary">
-        <div class="path-summary-text">
-          <strong>${escapeHtml(t('path.summary', { done, total }))}</strong>
-          <span>${escapeHtml(t('path.summaryUnits', { done: unitsDone, total: allUnits.length }))}</span>
-        </div>
-        <progress class="progress-track progress-track--success" max="${total}" value="${done}">${done}/${total}</progress>
-      </div>
-      ${renderPlan(allUnits)}
-      ${renderToday(allUnits)}
-      <div class="path-tools">
-        <button type="button" class="btn btn--secondary" data-path="audio">🎧 ${escapeHtml(t('path.audio'))}</button>
-      </div>
+        <button type="button" class="pill-action" data-path="audio">${lineIcon('headphones', 17, 2)} ${escapeHtml(t('path.listen'))}</button>
+      </header>
+      <section class="card overall-card" aria-label="${escapeHtml(t('path.summary', { done, total }))}">
+        <div class="overall-top"><strong>${escapeHtml(t('path.summary', { done, total }))}</strong><span>${pct}%</span></div>
+        <progress class="thin-progress" max="${total}" value="${done}">${done}/${total}</progress>
+      </section>
       <div class="path-map">
         ${allUnits.map((unit, u) => renderUnit(allUnits, unit, u)).join('')}
       </div>`;
@@ -315,7 +288,7 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
   };
 
   const easiestLine = (q: CivicsQuestion) =>
-    `<p class="easiest-answer"><span class="easiest-label">💡 ${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, officials())))}</span>
+    `<p class="easiest-answer"><span class="easiest-label">${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, officials())))}</span>
       ${canSpeak ? `<button type="button" class="icon-btn" data-say="${escapeHtml(joinAnswers(easiestAnswers(q, officials())))}" aria-label="${escapeHtml(t('path.hearAnswer'))}">${ICONS.volume}</button>` : ''}</p>`;
 
   const otherAnswersBlock = (q: CivicsQuestion) => {
@@ -329,7 +302,7 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
 
   const progressHeader = (pct: number, label: string) => `
     <div class="lesson-top">
-      <button type="button" class="icon-btn" data-path="quit" aria-label="${escapeHtml(t('path.quit'))}">✕</button>
+      <button type="button" class="icon-btn close-btn" data-path="quit" aria-label="${escapeHtml(t('path.quit'))}">${lineIcon('close', 16, 2.6)}</button>
       <progress class="progress-track progress-track--success lesson-progress" max="100" value="${Math.round(pct * 100)}" aria-label="${escapeHtml(label)}"></progress>
     </div>`;
 
@@ -398,7 +371,8 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
 
     const feedbackBar = feedback
       ? `<div class="lesson-feedback ${feedback.correct ? 'is-right' : 'is-wrong'}" role="status">
-          <p class="lesson-feedback-title">${escapeHtml(feedback.message)}</p>
+          <span class="sheet-grabber" aria-hidden="true"></span>
+          <p class="lesson-feedback-title"><span class="status-dot status-dot--${feedback.correct ? 'ok' : 'retry'}" aria-hidden="true">${lineIcon(feedback.correct ? 'check' : 'repeat', 15, 3)}</span>${escapeHtml(feedback.message)}</p>
           ${easiestLine(q)}
           ${renderWhy(q)}
           ${otherAnswersBlock(q)}
@@ -459,7 +433,7 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
       const missed = mode.missed
         .map((id) => findQuestionById(id))
         .filter(Boolean)
-        .map((q) => `<li><strong>${displayNumber(q!)}.</strong> <span lang="en">${escapeHtml(q!.question)}</span><br /><span class="field-hint">💡 <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q!, officials())))}</span></span></li>`)
+        .map((q) => `<li><strong>${displayNumber(q!)}.</strong> <span lang="en">${escapeHtml(q!.question)}</span><br /><span class="field-hint"><span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q!, officials())))}</span></span></li>`)
         .join('');
       return `${celebration(
         passed ? '🏆' : '🌱',
@@ -792,6 +766,12 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
   container.addEventListener('input', onInput);
   window.addEventListener('keydown', onKeydown);
   render();
+  if (pendingStart) {
+    const what = pendingStart;
+    pendingStart = null;
+    if (what === 'review') startReview();
+    else startNext();
+  }
 
   return () => {
     // Keep an unfinished lesson; an answered step resumes at its next question.

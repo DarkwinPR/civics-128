@@ -3,7 +3,13 @@ import type { StringModule } from '../index';
 /** Strings for the learning path, listen mode and the "More" screen. */
 const strings: StringModule = {
   en: {
-    'path.title': 'My learning path',
+    'path.title': 'My path',
+    'path.lessonTitle': 'Lesson {n}',
+    'path.lessonRange': 'Questions {range}',
+    'path.unitPassed': 'Passed',
+    'path.unitCount': '{done} of {total}',
+    'path.checkpointSub': '10 questions · {pct}% to pass',
+    'path.listen': 'Listen',
     'path.lead': 'Learn 10 questions at a time. Each lesson ends when you know every question, and each section ends with a short exam.',
     'path.summary': '{done} of {total} lessons done',
     'path.summaryUnits': 'Sections passed: {done} of {total}',
@@ -106,7 +112,13 @@ const strings: StringModule = {
     'more.bank': 'See and search every question, print a study sheet.',
   },
   es: {
-    'path.title': 'Mi ruta de estudio',
+    'path.title': 'Mi ruta',
+    'path.lessonTitle': 'Lección {n}',
+    'path.lessonRange': 'Preguntas {range}',
+    'path.unitPassed': 'Aprobada',
+    'path.unitCount': '{done} de {total}',
+    'path.checkpointSub': '10 preguntas · {pct}% para aprobar',
+    'path.listen': 'Escuchar',
     'path.lead': 'Aprende de 10 en 10. Cada lección termina cuando sabes todas sus preguntas, y cada sección termina con un examen corto.',
     'path.summary': '{done} de {total} lecciones completas',
     'path.summaryUnits': 'Secciones aprobadas: {done} de {total}',

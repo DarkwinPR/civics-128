@@ -1,14 +1,14 @@
-import '@fontsource/nunito/latin-400.css';
-import '@fontsource/nunito/latin-600.css';
-import '@fontsource/nunito/latin-700.css';
-import '@fontsource/nunito/latin-800.css';
-import '@fontsource/nunito/latin-900.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/views.css';
 import './styles/vibrant.css';
 import './styles/friendly.css';
+import './styles/apple.css';
 
 import { REPO_URL, reportIssueUrl } from './config';
 import { setTestVersion } from './domain/questions';
@@ -329,7 +329,9 @@ function navigateTo(view: AppView): void {
     return;
   }
   currentView = view;
+  window.scrollTo({ top: 0 });
   renderCurrentView(true);
+  window.dispatchEvent(new Event('civics:view-change'));
 }
 
 document.querySelectorAll<HTMLButtonElement>('.nav-btn[data-view]').forEach((btn) => {
@@ -391,3 +393,28 @@ onInstallAvailabilityChange(() => {
 
 // First visit: a short welcome to set the test, the state and the interview date.
 if (shouldShowWelcome(appState)) showWelcome();
+
+// iOS-style compact title: when the large title scrolls away, show it small in the bar.
+const siteHeader = document.querySelector<HTMLElement>('.site-header');
+if (siteHeader) {
+  const compactTitle = document.createElement('span');
+  compactTitle.className = 'header-title';
+  compactTitle.setAttribute('aria-hidden', 'true');
+  siteHeader.append(compactTitle);
+  let ticking = false;
+  const syncHeader = () => {
+    ticking = false;
+    const heading = document.getElementById('main-heading');
+    const visible = heading && !heading.classList.contains('visually-hidden') ? heading.getBoundingClientRect().bottom > siteHeader.offsetHeight : true;
+    const scrolled = window.scrollY > 8;
+    siteHeader.classList.toggle('is-scrolled', scrolled && !visible);
+    if (heading) compactTitle.textContent = heading.textContent?.trim() ?? '';
+  };
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(syncHeader);
+    }
+  }, { passive: true });
+  window.addEventListener('civics:view-change', syncHeader);
+}

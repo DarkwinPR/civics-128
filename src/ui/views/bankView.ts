@@ -95,7 +95,7 @@ export function mountBankView(container: HTMLElement, callbacks: BankCallbacks):
 
             ${
               answers.length > q.requiredCount && !isDynamicUnconfigured(q, appState.settings.officials)
-                ? `<p class="easiest-answer easiest-answer--small"><span class="easiest-label">💡 ${escapeHtml(t('path.easiest'))}</span> ${escapeHtml(joinAnswers(easiestAnswers(q, appState.settings.officials)))}</p>`
+                ? `<p class="easiest-answer easiest-answer--small"><span class="easiest-label">${escapeHtml(t('path.easiest'))}</span> ${escapeHtml(joinAnswers(easiestAnswers(q, appState.settings.officials)))}</p>`
                 : ''
             }
             <ul class="bank-card-answers">
