@@ -18,3 +18,13 @@ describe('Spanish "why" explanations', () => {
     }
   });
 });
+
+describe('Spanish "why" explanations for the 2008 test', async () => {
+  const { WHY_2008_ES } = await import('../src/i18n/whyEs2008');
+  it('covers all 100 questions with a short text', () => {
+    for (let n = 1; n <= 100; n++) {
+      expect(WHY_2008_ES[n], `Q${n}`).toBeTruthy();
+      expect(WHY_2008_ES[n]!.length, `Q${n}`).toBeLessThan(240);
+    }
+  });
+});

@@ -11,16 +11,14 @@ import './styles/apple.css';
 
 import { REPO_URL, reportIssueUrl } from './config';
 import { setTestVersion } from './domain/questions';
+import { loadSpanishData } from './ui/translation';
 import type { AppView, PersistedState, StudySettings } from './domain/types';
 import { applyStaticTranslations, getLang, onLangChange, setLang, t } from './i18n';
 import { registerServiceWorker } from './services/pwa';
 import { initInstallPrompt, onInstallAvailabilityChange } from './services/install';
 import { openWelcome, shouldShowWelcome } from './ui/components/welcomeDialog';
-import { mountEnglishTestView } from './ui/views/englishTestView';
-import { mountAudioView } from './ui/views/audioView';
 import { renderMoreView } from './ui/views/moreView';
 import { mountPathView } from './ui/views/pathView';
-import { mountFullInterviewView } from './ui/views/fullInterviewView';
 import { closeDialogSmoothly, enhanceModalDialog } from './services/dialogHelper';
 import { isSpeechSynthesisSupported } from './services/speech';
 import {
@@ -55,6 +53,31 @@ function viewTitle(view: AppView): string {
 
 let appState: PersistedState = loadState();
 setTestVersion(appState.settings.testVersion);
+// Heavier screens load on demand (and are prefetched once the app is idle).
+type EnglishModule = typeof import('./ui/views/englishTestView');
+type InterviewModule = typeof import('./ui/views/fullInterviewView');
+type AudioModule = typeof import('./ui/views/audioView');
+const lazyViews: { english?: EnglishModule; interview?: InterviewModule; audio?: AudioModule } = {};
+const loadEnglish = () => import('./ui/views/englishTestView').then((m) => (lazyViews.english = m));
+const loadInterview = () => import('./ui/views/fullInterviewView').then((m) => (lazyViews.interview = m));
+const loadAudio = () => import('./ui/views/audioView').then((m) => (lazyViews.audio = m));
+let mountToken = 0;
+
+/** Mounts a lazily loaded view: at once when its code is ready, otherwise after it loads. */
+function mountLazy<M>(ready: M | undefined, load: () => Promise<M>, mount: (m: M) => () => void): void {
+  if (ready) {
+    cleanupCurrentView = mount(ready);
+    return;
+  }
+  const token = mountToken;
+  mainEl.innerHTML = '<div class="view-loading" aria-busy="true"></div>';
+  void load().then((m) => {
+    if (token !== mountToken) return;
+    cleanupCurrentView = mount(m);
+    focusViewHeading();
+  });
+}
+
 let currentView: AppView = 'dashboard';
 let cleanupCurrentView: (() => void) | null = null;
 let flashcardsState: FlashcardsViewState = createInitialFlashcardsState(appState, 'all');
@@ -155,6 +178,7 @@ function updateNavActive(): void {
 }
 
 function mountActiveView(): void {
+  mountToken += 1;
   cleanupCurrentView?.();
   cleanupCurrentView = null;
 
@@ -205,7 +229,7 @@ function mountActiveView(): void {
   }
 
   if (currentView === 'interview') {
-    cleanupCurrentView = mountFullInterviewView(mainEl, {
+    mountLazy(lazyViews.interview, loadInterview, (m) => m.mountFullInterviewView(mainEl, {
       getState: () => appState,
       onRecordAttempt: (part, id, passed) => {
         appState = recordEnglishAttempt(appState, part, id, passed);
@@ -214,12 +238,12 @@ function mountActiveView(): void {
         appState = recordPracticeResult(appState, questionId, correct);
       },
       onNavigate: navigateTo,
-    });
+    }));
     return;
   }
 
   if (currentView === 'audio') {
-    cleanupCurrentView = mountAudioView(mainEl, { getState: () => appState });
+    mountLazy(lazyViews.audio, loadAudio, (m) => m.mountAudioView(mainEl, { getState: () => appState }));
     return;
   }
 
@@ -258,13 +282,13 @@ function mountActiveView(): void {
   }
 
   if (currentView === 'english') {
-    cleanupCurrentView = mountEnglishTestView(mainEl, {
+    mountLazy(lazyViews.english, loadEnglish, (m) => m.mountEnglishTestView(mainEl, {
       getState: () => appState,
       onRecordAttempt: (part, id, passed) => {
         appState = recordEnglishAttempt(appState, part, id, passed);
       },
       onNavigate: (view) => navigateTo(view),
-    });
+    }));
     return;
   }
 
@@ -379,10 +403,22 @@ registerServiceWorker((applyUpdate) => {
   button.addEventListener('click', applyUpdate, { once: true });
 });
 
+// Spanish helper data loads in parallel with the first render.
+void loadSpanishData();
+
 // Initial render
 applyStaticTranslations();
 applyAppearance();
 renderCurrentView(false);
+
+// Prefetch the on-demand screens once the app is idle, so they open instantly (and work offline).
+const prefetchViews = () => {
+  void loadEnglish();
+  void loadInterview();
+  void loadAudio();
+};
+if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(prefetchViews, { timeout: 4000 });
+else setTimeout(prefetchViews, 2000);
 
 // "Install the app" card on the home screen follows the browser's install prompt.
 initInstallPrompt();

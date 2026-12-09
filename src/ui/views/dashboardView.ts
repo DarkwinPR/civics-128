@@ -26,7 +26,7 @@ import { iconTile, lineIcon, progressRings } from '../icons';
 import { requestStartNextLesson, requestStartReview } from './pathView';
 import { dismissInstall, installMode, promptInstall } from '../../services/install';
 import type { AppView, PersistedState } from '../../domain/types';
-import { READING_SENTENCES, WRITING_SENTENCES } from '../../domain/englishTest';
+import { READING_COUNT, WRITING_COUNT } from '../../domain/englishCounts';
 import {
   countEnglishMastered,
   getEnglishProgress,
@@ -104,7 +104,7 @@ export function renderDashboardView(
   const plan = buildStudyPlan(state.settings.interviewDate, stepsRemaining(allUnits, pathProgress));
   const totalLessons = countLessons(allUnits);
   const lessonsDone = countLessonsDone(allUnits, pathProgress);
-  const englishTotal = READING_SENTENCES.length + WRITING_SENTENCES.length;
+  const englishTotal = READING_COUNT + WRITING_COUNT;
   const english = getEnglishProgress(state);
   const today = localDayKey();
   const unitsPassedCount = allUnits.filter((u) => pathProgress.unitsPassed[u.id]).length;
@@ -335,7 +335,7 @@ export function renderDashboardView(
       ${iconTile('chat', 'green')}
       <div>
         <h2 id="english-mini-heading">${escapeHtml(t('dashboard.englishHeading'))}</h2>
-        <p class="field-hint" style="margin:0;">${escapeHtml(t('dashboard.englishSummary', { r: englishRead, rt: READING_SENTENCES.length, w: englishWrite, wt: WRITING_SENTENCES.length }))}</p>
+        <p class="field-hint" style="margin:0;">${escapeHtml(t('dashboard.englishSummary', { r: englishRead, rt: READING_COUNT, w: englishWrite, wt: WRITING_COUNT }))}</p>
       </div>
       <button type="button" class="btn btn--secondary" data-go="english">${escapeHtml(t('dashboard.englishGo'))}</button>
     </section>

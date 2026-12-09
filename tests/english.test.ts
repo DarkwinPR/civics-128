@@ -110,3 +110,12 @@ describe('misc', () => {
     });
   });
 });
+
+describe('English list sizes used on Home', () => {
+  it('match the sentence data', async () => {
+    const { READING_SENTENCES, WRITING_SENTENCES } = await import('../src/domain/englishTest');
+    const { READING_COUNT, WRITING_COUNT } = await import('../src/domain/englishCounts');
+    expect(READING_SENTENCES).toHaveLength(READING_COUNT);
+    expect(WRITING_SENTENCES).toHaveLength(WRITING_COUNT);
+  });
+});
