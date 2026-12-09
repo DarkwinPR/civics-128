@@ -5,7 +5,6 @@ import type {
   ExamRecord,
   PathProgressState,
   MasteryStatus,
-  OfficialOverrides,
   PersistedState,
   QuestionProgress,
   StudySettings,
@@ -352,13 +351,6 @@ export function updateSettings(
   };
   saveState(next);
   return next;
-}
-
-export function updateOfficials(
-  state: PersistedState,
-  officials: OfficialOverrides,
-): PersistedState {
-  return updateSettings(state, { officials });
 }
 
 export function resetProgressOnly(state: PersistedState): PersistedState {
