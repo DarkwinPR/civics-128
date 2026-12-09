@@ -145,7 +145,7 @@ export function openWelcome(handlers: WelcomeHandlers): void {
     </section>
     ${
       mode !== 'none'
-        ? `<section class="welcome-box"><h3>📲 ${escapeHtml(t('install.title'))}</h3>
+        ? `<section class="welcome-box"><h3>${escapeHtml(t('install.title'))}</h3>
             <p class="field-hint" style="margin:0;">${escapeHtml(mode === 'ios' ? t('install.iosSteps') : t('install.lead'))}</p>
             ${mode === 'prompt' ? `<button type="button" class="btn btn--secondary" data-w="install">${escapeHtml(t('install.button'))}</button>` : ''}
           </section>`
