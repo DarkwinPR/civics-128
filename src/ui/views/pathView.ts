@@ -324,7 +324,7 @@ export function mountPathView(container: HTMLElement, callbacks: PathCallbacks):
     }
     const title =
       mode.kind === 'checkpoint'
-        ? `🏁 ${t('path.checkpoint')} · ${t('path.checkpointProgress', { n: mode.index + 1, total: mode.ids.length })}`
+        ? `${t('path.checkpoint')} · ${t('path.checkpointProgress', { n: mode.index + 1, total: mode.ids.length })}`
         : kind === 'choice'
           ? t('path.kindChoice')
           : t('path.kindRecall');

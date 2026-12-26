@@ -1,3 +1,4 @@
+import { iconTile, lineIcon } from '../icons';
 import { evaluateAnswer } from '../../domain/answerMatcher';
 import {
   createExamSession,
@@ -234,7 +235,7 @@ export function mountMockExamView(
           ${
             callbacks.onStartFullInterview
               ? `<article class="full-interview-card">
-                  <span class="full-interview-icon" aria-hidden="true">🧑‍💼</span>
+                  <span class="full-interview-icon" aria-hidden="true">${iconTile('person', 'blue')}</span>
                   <div>
                     <h2>${escapeHtml(t('mock.fullCardTitle'))}</h2>
                     <p>${escapeHtml(t('mock.fullCardBody'))}</p>
@@ -335,7 +336,7 @@ export function mountMockExamView(
                 passed
                   ? `<a class="btn btn--success" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(
                       t('share.passedMessage', { score: `${tallies.correct}/${tallies.answered}`, url: appUrl() }),
-                    )}">💬 ${escapeHtml(t('share.whatsapp'))}</a>`
+                    )}">${lineIcon('share', 16)} ${escapeHtml(t('share.whatsapp'))}</a>`
                   : ''
               }
             </div>

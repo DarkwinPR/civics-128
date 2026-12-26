@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { buildPath } from '../src/domain/learningPath';
+import { QUESTIONS_2025 } from '../src/domain/questions';
 
 const errorsOf = (page: Page) => {
   const errors: string[] = [];
@@ -363,4 +365,39 @@ test('listen mode reads every part in order, even if the browser forgets to say 
   expect(spoken[2]).toBe('Answer.');
   expect(spoken).toContain('Republic.');
   expect(spoken.indexOf('Answer.')).toBeLessThan(spoken.indexOf('Question 2.'));
+});
+
+test('2008 test: path feedback also explains the answer in Spanish', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('civics128:state:v1', JSON.stringify({ progress: {}, examHistory: [], activity: {}, settings: { testVersion: '2008' } })),
+  );
+  await page.goto('./');
+  await goTo(page, 'path');
+  await page.locator('[data-path="lesson"][data-unit="0"][data-lesson="0"]').click();
+  await page.locator('.choice-btn').first().click();
+  await expect(page.locator('.lesson-feedback .why-box')).toBeVisible();
+});
+
+test('home shows the week chart, milestones and, once the path is done, the diploma', async ({ page }) => {
+  const units = buildPath(QUESTIONS_2025, '2025');
+  const iso = new Date().toISOString();
+  const path = {
+    lessonsDone: Object.fromEntries(units.flatMap((u) => u.lessons.map((l) => [l.id, iso]))),
+    unitsPassed: Object.fromEntries(units.map((u) => [u.id, iso])),
+  };
+  await page.addInitScript((p) => {
+    localStorage.setItem('civics128:installDismissed:v1', '1');
+    localStorage.setItem('civics128:state:v1', JSON.stringify({ progress: {}, examHistory: [], activity: {}, settings: { testVersion: '2025' }, path: p }));
+  }, path);
+  const errors = errorsOf(page);
+  await page.goto('./');
+  await expect(page.locator('.week-card .week-bar')).toHaveCount(7);
+  await expect(page.locator('.ach-card .ach.is-done')).not.toHaveCount(0);
+  await page.locator('[data-diploma]').click();
+  await expect(page.locator('dialog.diploma-dialog')).toBeVisible();
+  await expect(page.locator('.diploma-preview img')).toBeVisible();
+  await page.locator('#diploma-name').fill('Ana');
+  await page.locator('dialog.diploma-dialog [data-d="close"]').click();
+  await expect(page.locator('dialog.diploma-dialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

@@ -1107,3 +1107,217 @@ h3 {
   background: var(--fill-brand);
   color: #fff;
 }
+
+/* ---------- Segmented control (English tabs) ---------- */
+.pill-bar.segmented {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pill-bar.segmented::-webkit-scrollbar { display: none; }
+.pill-bar.segmented .pill-btn {
+  flex: 1 0 auto;
+  min-block-size: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill-bar.segmented .pill-btn[aria-pressed='true'] {
+  background: light-dark(#fff, #636366);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+/* ---------- Exam HUD: one grouped card ---------- */
+.exam-hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.exam-hud .hud-pill {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.85rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.exam-hud .hud-pill + .hud-pill { border-inline-start: 0.5px solid var(--border); }
+.exam-hud .hud-pill-label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+.exam-hud .hud-pill-value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.exam-hud .hud-pill--pass .hud-pill-value { color: var(--success); }
+.exam-hud .hud-pill--miss .hud-pill-value { color: var(--crimson); }
+
+/* ---------- Interview: officer + steps as grouped rows ---------- */
+.mock-officer { font-size: 1rem; line-height: 0; }
+.mock-officer .icon-tile { inline-size: 3.25rem; block-size: 3.25rem; border-radius: 14px; }
+.mock-officer .icon-tile svg { inline-size: 1.7rem; block-size: 1.7rem; }
+.mock-steps {
+  gap: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.mock-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.65rem 0.85rem;
+}
+.mock-steps li + li { box-shadow: inset 0 0.5px 0 var(--border); }
+.mock-steps .icon-tile { flex: none; }
+.officer-dot {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  vertical-align: middle;
+}
+.mock-officer-line { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
+.mock-result-icon { display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; color: #fff; }
+.mock-result.is-pass .mock-result-icon { background: var(--success); }
+.mock-result.is-retry .mock-result-icon { background: var(--gold); }
+.full-interview-icon { font-size: 1rem; line-height: 0; }
+.english-mini .icon-tile { flex: none; }
+.english-streak svg, .english-feedback-title svg { vertical-align: -2px; }
+
+/* ---------- Weekly chart (Home) ---------- */
+.week-card { display: grid; gap: 0.9rem; }
+.week-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.week-eyebrow { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+.week-total { margin: 0.1rem 0 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.week-change { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+.week-change.is-up { color: var(--success); }
+.week-active { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--text-muted); }
+.week-plot { position: relative; }
+.week-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.6rem;
+  padding-inline-end: 2.2rem;
+}
+.week-bar { display: grid; gap: 0.35rem; justify-items: center; }
+.week-bar-track {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 1.6rem;
+  block-size: 6.5rem;
+  display: flex;
+  align-items: flex-end;
+}
+.week-bar-fill {
+  display: block;
+  inline-size: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--ring-english);
+  opacity: 0.45;
+}
+.week-bar.is-today .week-bar-fill { opacity: 1; }
+.week-bar-day { font-size: 0.72rem; font-weight: 500; color: var(--text-muted); text-transform: uppercase; }
+.week-bar.is-today .week-bar-day { color: var(--text-primary); font-weight: 700; }
+.week-avg {
+  position: absolute;
+  inset-inline: 0;
+  /* bar area is 6.5rem tall, above the day-label row */
+  inset-block-end: calc(var(--week-label, 1.4rem) + 6.5rem * var(--avg, 0));
+  border-block-start: 1.5px dashed var(--success);
+  pointer-events: none;
+}
+.week-avg span {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0.1rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--success);
+}
+
+/* ---------- Milestones row ---------- */
+.ach-card { display: grid; gap: 0.75rem; }
+.ach-head { display: flex; justify-content: space-between; align-items: baseline; }
+.ach-head h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.ach-row {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem 0.4rem;
+}
+.ach { display: grid; justify-items: center; align-content: start; gap: 0.3rem; text-align: center; }
+.ach-medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 50%;
+  color: #fff;
+}
+.ach:not(.is-done) .ach-medal {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+/* thin progress ring around locked medals */
+.ach:not(.is-done) .ach-medal::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-english) calc(var(--p, 0) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+.ach-name { font-size: 0.72rem; font-weight: 600; line-height: 1.2; color: var(--text-primary); }
+.ach:not(.is-done) .ach-name { color: var(--text-muted); }
+.ach-sub { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ach.is-done .ach-sub { color: var(--success); }
+
+/* ---------- Diploma ---------- */
+.diploma-card { display: flex; gap: 0.9rem; align-items: flex-start; }
+.diploma-card .icon-tile { flex: none; }
+.diploma-card h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+.diploma-card .field-hint { margin: 0 0 0.7rem; }
+dialog.diploma-dialog { display: grid; gap: 0.6rem; max-inline-size: 30rem; padding: 1.1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+dialog.diploma-dialog:not([open]) { display: none; }
+.diploma-head { display: flex; justify-content: space-between; align-items: center; }
+.diploma-head h2 { margin: 0; font-size: 1.25rem; }
+.diploma-preview img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 46vh;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.12);
+  background: #fbfaf7;
+}
+.diploma-actions { display: grid; gap: 0.5rem; }

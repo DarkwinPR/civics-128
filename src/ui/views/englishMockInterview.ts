@@ -1,3 +1,4 @@
+import { iconTile, lineIcon } from '../icons';
 import { checkReading, compareWriting, type WordMark } from '../../domain/englishCheck';
 import { evaluateAnswer } from '../../domain/answerMatcher';
 import {
@@ -156,14 +157,14 @@ export function mountEnglishMockInterview(
 
   const renderIntro = () => `
     <div class="mock-intro">
-      <p class="mock-officer" aria-hidden="true">🧑‍💼</p>
+      <p class="mock-officer" aria-hidden="true">${iconTile('person', 'blue')}</p>
       <h2>${escapeHtml(full ? t('mock.fullTitle') : t('mock.introTitle'))}</h2>
       <p>${escapeHtml(full ? t('mock.fullBody') : t('mock.introBody'))}</p>
       <ul class="mock-steps">
-        <li>🗣️ ${escapeHtml(t('mock.introN400', { n: run.n400.length }))}</li>
-        ${full ? `<li>🇺🇸 ${escapeHtml(t('mock.introCivicsStep', { max: civicsRules().maxQuestions, pass: civicsRules().passThreshold }))}</li>` : ''}
-        <li>📖 ${escapeHtml(t('mock.introReading'))}</li>
-        <li>✍️ ${escapeHtml(t('mock.introWriting'))}</li>
+        <li>${iconTile('chat', 'blue')} ${escapeHtml(t('mock.introN400', { n: run.n400.length }))}</li>
+        ${full ? `<li>${iconTile('flag', 'red')} ${escapeHtml(t('mock.introCivicsStep', { max: civicsRules().maxQuestions, pass: civicsRules().passThreshold }))}</li>` : ''}
+        <li>${iconTile('book', 'green')} ${escapeHtml(t('mock.introReading'))}</li>
+        <li>${iconTile('list', 'orange')} ${escapeHtml(t('mock.introWriting'))}</li>
       </ul>
       ${full ? `<p class="field-hint">${escapeHtml(t('mock.fullHint'))}</p>` : `<p class="field-hint">${escapeHtml(t('mock.introCivics'))}</p>`}
       <button type="button" class="btn btn--primary btn--lg" data-mock="start">${ICONS.play} ${escapeHtml(t('mock.start'))}</button>
@@ -173,7 +174,7 @@ export function mountEnglishMockInterview(
     const item = run.n400[idx];
     if (!item) return '';
     return `
-      <p class="mock-officer-line"><span aria-hidden="true">🧑‍💼</span> ${escapeHtml(t('mock.officerSays'))}</p>
+      <p class="mock-officer-line"><span class="officer-dot" aria-hidden="true">${lineIcon('person', 16)}</span> ${escapeHtml(t('mock.officerSays'))}</p>
       <h2 class="question-stem" lang="en">${escapeHtml(item.question)}</h2>
       <div class="card-action-group">
         ${canSpeak ? `<button type="button" class="btn btn--secondary" data-mock="hear-question">${ICONS.volume} ${escapeHtml(t('english.hearOfficer'))}</button>` : ''}
@@ -203,15 +204,15 @@ export function mountEnglishMockInterview(
     const tally = getExamTallies(exam);
     const officials = callbacks.getState().settings.officials;
     return `
-      <p class="mock-officer-line"><span aria-hidden="true">🧑‍💼</span> ${escapeHtml(t('mock.civicsAsk', { n: tally.answered + 1 }))}</p>
+      <p class="mock-officer-line"><span class="officer-dot" aria-hidden="true">${lineIcon('person', 16)}</span> ${escapeHtml(t('mock.civicsAsk', { n: tally.answered + 1 }))}</p>
       <p class="field-hint">${escapeHtml(t('mock.civicsTally', { correct: tally.correct, pass: exam.rules.passThreshold, wrong: tally.incorrect }))}</p>
       <h2 class="question-stem" lang="en">${escapeHtml(q.question)}</h2>
       ${
         civicsFeedback
           ? `<div class="english-feedback ${civicsFeedback.correct ? 'is-pass' : 'is-retry'}">
-              <p class="english-feedback-title">${escapeHtml(civicsFeedback.correct ? `🎉 ${t('mock.civicsRight')}` : `💪 ${t('mock.civicsWrong')}`)}</p>
+              <p class="english-feedback-title">${escapeHtml(civicsFeedback.correct ? `${t('mock.civicsRight')}` : `${t('mock.civicsWrong')}`)}</p>
               ${civicsFeedback.answer ? `<p class="field-hint" style="margin:0;">${escapeHtml(t('mock.youSaid'))} <span lang="en">“${escapeHtml(civicsFeedback.answer)}”</span></p>` : ''}
-              <p class="easiest-answer"><span class="easiest-label">💡 ${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, officials)))}</span></p>
+              <p class="easiest-answer"><span class="easiest-label">${escapeHtml(t('path.easiest'))}</span> <span lang="en">${escapeHtml(joinAnswers(easiestAnswers(q, officials)))}</span></p>
             </div>
             <div class="card-actions"><span></span>
               <button type="button" class="btn btn--primary" data-mock="civics-next">${escapeHtml(t('english.next'))} ${ICONS.arrowRight}</button>
@@ -246,7 +247,7 @@ export function mountEnglishMockInterview(
     const item = run.reading[readingTries];
     if (!item) return '';
     return `
-      <p class="mock-officer-line"><span aria-hidden="true">🧑‍💼</span> ${escapeHtml(readingTries === 0 ? t('mock.readingAsk') : t('mock.readingAnother'))}</p>
+      <p class="mock-officer-line"><span class="officer-dot" aria-hidden="true">${lineIcon('person', 16)}</span> ${escapeHtml(readingTries === 0 ? t('mock.readingAsk') : t('mock.readingAnother'))}</p>
       <p class="field-hint">${escapeHtml(t('mock.tryOf', { n: readingTries + 1, total: MAX_TRIES }))}</p>
       <p class="english-sentence" lang="en">${escapeHtml(item.text)}</p>
       <div class="card-action-group">
@@ -265,7 +266,7 @@ export function mountEnglishMockInterview(
       ${
         stepPassed !== null
           ? `<div class="english-feedback ${stepPassed ? 'is-pass' : 'is-retry'}">
-              <p class="english-feedback-title">${escapeHtml(stepPassed ? `🎉 ${t('mock.readingPass')}` : `💪 ${t('mock.readingRetry')}`)}</p>
+              <p class="english-feedback-title">${escapeHtml(stepPassed ? `${t('mock.readingPass')}` : `${t('mock.readingRetry')}`)}</p>
               ${readingMarks ? marksHtml(readingMarks) : ''}
             </div>
             <div class="card-actions"><span></span>
@@ -279,7 +280,7 @@ export function mountEnglishMockInterview(
     const item = run.writing[writingTries];
     if (!item) return '';
     return `
-      <p class="mock-officer-line"><span aria-hidden="true">🧑‍💼</span> ${escapeHtml(writingTries === 0 ? t('mock.writingAsk') : t('mock.writingAnother'))}</p>
+      <p class="mock-officer-line"><span class="officer-dot" aria-hidden="true">${lineIcon('person', 16)}</span> ${escapeHtml(writingTries === 0 ? t('mock.writingAsk') : t('mock.writingAnother'))}</p>
       <p class="field-hint">${escapeHtml(t('mock.tryOf', { n: writingTries + 1, total: MAX_TRIES }))}</p>
       ${
         canSpeak
@@ -298,7 +299,7 @@ export function mountEnglishMockInterview(
       ${
         stepPassed !== null
           ? `<div class="english-feedback ${stepPassed ? 'is-pass' : 'is-retry'}">
-              <p class="english-feedback-title">${escapeHtml(stepPassed ? `🎉 ${t('mock.writingPass')}` : `💪 ${t('mock.writingRetry')}`)}</p>
+              <p class="english-feedback-title">${escapeHtml(stepPassed ? `${t('mock.writingPass')}` : `${t('mock.writingRetry')}`)}</p>
               <p class="english-sentence english-sentence--small" lang="en">${escapeHtml(item.text)}</p>
               ${writingMarks && !stepPassed ? marksHtml(writingMarks) : ''}
             </div>
@@ -311,7 +312,7 @@ export function mountEnglishMockInterview(
 
   const resultRow = (label: string, passed: boolean | null, detail: string) => `
     <li class="mock-result ${passed ? 'is-pass' : 'is-retry'}">
-      <span class="mock-result-icon" aria-hidden="true">${passed ? '✅' : '🔁'}</span>
+      <span class="mock-result-icon" aria-hidden="true">${lineIcon(passed ? 'check' : 'repeat', 18, 2.4)}</span>
       <span><strong>${escapeHtml(label)}</strong><br /><span class="field-hint">${escapeHtml(detail)}</span></span>
     </li>`;
 

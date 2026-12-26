@@ -8,7 +8,7 @@ const strings: StringModule = {
       'Complete USCIS 2008 civics question bank (100 questions) with search, category filters, audio playback, and status tracking.',
     'bank.lead2025':
       'Complete USCIS 2025 (Form M-1778) question bank with search, category filters, audio playback, and status tracking.',
-    'bank.print': '🖨️ Print study sheet',
+    'bank.print': 'Print study sheet',
     'bank.searchLabel': 'Search by number, keyword, or answer',
     'bank.searchPlaceholder': 'e.g. Constitution, 1776, Lincoln, Q38…',
     'bank.statusLabel': 'Progress Status',
@@ -40,7 +40,7 @@ const strings: StringModule = {
       'Todas las preguntas de cívica del examen USCIS 2008 (100 preguntas), con búsqueda, filtros por categoría, audio y seguimiento de tu progreso.',
     'bank.lead2025':
       'Todas las preguntas del examen USCIS 2025 (formulario M-1778), con búsqueda, filtros por categoría, audio y seguimiento de tu progreso.',
-    'bank.print': '🖨️ Imprimir hoja de estudio',
+    'bank.print': 'Imprimir hoja de estudio',
     'bank.searchLabel': 'Busca por número, palabra o respuesta (en inglés)',
     'bank.searchPlaceholder': 'p. ej. Constitution, 1776, Lincoln, Q38…',
     'bank.statusLabel': 'Estado de tu progreso',

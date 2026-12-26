@@ -2,10 +2,18 @@ import { displayNumber } from '../domain/questions';
 import { QUESTIONS_2008_ES } from '../domain/questions2008';
 import type { CivicsQuestion } from '../domain/types';
 import { t } from '../i18n';
-import { QUESTIONS_2025_ES } from '../i18n/questionsEs';
-import { WHY_2025_ES } from '../i18n/whyEs';
 import { reportIssueUrl } from '../config';
 import { escapeHtml } from './dom';
+
+type SpanishData = typeof import('../i18n/esData');
+let spanish: SpanishData | null = null;
+let spanishLoad: Promise<SpanishData> | null = null;
+
+/** Loads the Spanish translations and explanations (started at app boot; cached). */
+export function loadSpanishData(): Promise<SpanishData> {
+  spanishLoad ??= import('../i18n/esData').then((m) => (spanish = m));
+  return spanishLoad;
+}
 
 export interface QuestionTranslationView {
   question: string;
@@ -18,7 +26,11 @@ export function getSpanishTranslation(question: CivicsQuestion): QuestionTransla
     const q = QUESTIONS_2008_ES[question.id];
     return q ? { question: q } : undefined;
   }
-  const entry = QUESTIONS_2025_ES[question.id];
+  if (!spanish) {
+    void loadSpanishData();
+    return undefined;
+  }
+  const entry = spanish.QUESTIONS_2025_ES[question.id];
   return entry ? { question: entry.q, answers: entry.a } : undefined;
 }
 
@@ -61,9 +73,13 @@ export function renderReportLink(question: CivicsQuestion, version: string): str
   return `<a class="report-link" href="${escapeHtml(reportIssueUrl(title, body))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('report.title'))}</a>`;
 }
 
-/** Short Spanish "why" explanation (2025 questions only, for now). */
+/** Short Spanish "why" explanation for a 2025 or 2008 question. */
 export function getWhyEs(question: CivicsQuestion): string | undefined {
-  return question.id <= 1000 ? WHY_2025_ES[question.id] : undefined;
+  if (!spanish) {
+    void loadSpanishData();
+    return undefined;
+  }
+  return question.id > 1000 ? spanish.WHY_2008_ES[question.id - 1000] : spanish.WHY_2025_ES[question.id];
 }
 
 /** "¿Por qué?" box shown after answering. Always in Spanish (lang="es"). */

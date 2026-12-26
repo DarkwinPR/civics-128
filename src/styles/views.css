@@ -29,83 +29,12 @@
 /* ==========================================================================
    Dashboard / Overview
    ========================================================================== */
-.hero-banner {
-  background: linear-gradient(
-    135deg,
-    var(--brand-soft) 0%,
-    var(--bg-surface) 68%
-  );
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: clamp(1.35rem, 3vw, 2.2rem);
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1.5rem;
-  align-items: center;
-  margin-block-end: 1.5rem;
-  box-shadow: var(--shadow-sm);
-}
-
-.hero-eyebrow {
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--brand);
-  margin: 0 0 0.45rem;
-}
-
-.hero-banner h1 {
-  margin: 0;
-  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-}
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
   margin-block-start: 1.15rem;
-}
-
-.readiness-ring {
-  inline-size: 8.5rem;
-  block-size: 8.5rem;
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--brand) calc(var(--pct, 0) * 1%),
-    var(--bg-subtle) 0
-  );
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.readiness-ring-inner {
-  inline-size: 6.7rem;
-  block-size: 6.7rem;
-  border-radius: 50%;
-  background-color: var(--bg-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.readiness-value {
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.readiness-caption {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 /* Metrics Grid with Subgrid alignment */
@@ -193,16 +122,6 @@
   border-radius: var(--radius-sm);
   background-color: var(--bg-subtle);
   font-size: 0.9rem;
-}
-
-@media (max-width: 680px) {
-  .hero-banner {
-    grid-template-columns: 1fr;
-  }
-
-  .readiness-ring {
-    margin-inline: auto;
-  }
 }
 
 /* ==========================================================================

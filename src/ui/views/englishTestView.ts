@@ -1,3 +1,4 @@
+import { lineIcon } from '../icons';
 import {
   checkReading,
   compareWriting,
@@ -172,7 +173,7 @@ export function mountEnglishTestView(
 
   const streakBadge = () =>
     inARow >= 2
-      ? `<span class="english-streak" aria-live="polite">🔥 ${escapeHtml(t('english.inARow', { n: inARow }))}</span>`
+      ? `<span class="english-streak" aria-live="polite">${lineIcon('star', 14)} ${escapeHtml(t('english.inARow', { n: inARow }))}</span>`
       : '';
 
   const progressRow = (label: string, done: number, total: number) => `
@@ -194,7 +195,7 @@ export function mountEnglishTestView(
         ${progressRow(t('english.progressReading'), passed(p.reading), READING_SENTENCES.length)}
         ${progressRow(t('english.progressWriting'), passed(p.writing), WRITING_SENTENCES.length)}
         ${progressRow(t('english.progressInterview'), Object.keys(p.interview).length, INTERVIEW_TOTAL)}
-        ${sessionCount > 0 ? `<p class="english-session-note">💛 ${escapeHtml(t('english.sessionDone', { n: sessionCount }))}</p>` : ''}
+        ${sessionCount > 0 ? `<p class="english-session-note">${escapeHtml(t('english.sessionDone', { n: sessionCount }))}</p>` : ''}
       </section>`;
   };
 
@@ -282,7 +283,7 @@ export function mountEnglishTestView(
           readingResult !== null
             ? `
           <div class="english-feedback ${passed ? 'is-pass' : 'is-retry'}">
-            <p class="english-feedback-title">${passed ? '🎉 ' : '💪 '}${escapeHtml(
+            <p class="english-feedback-title">${escapeHtml(
               passed
                 ? cheer('english.cheerRead', 4)
                 : transcript
@@ -299,12 +300,12 @@ export function mountEnglishTestView(
   };
 
   const writingFeedback = (result: WritingResult): string => {
-    if (result.exact) return `🎉 ${cheer('english.cheerWrite', 4)}`;
-    if (result.onlyTypos) return `✨ ${t('english.writeTypos')}`;
+    if (result.exact) return `${cheer('english.cheerWrite', 4)}`;
+    if (result.onlyTypos) return `${t('english.writeTypos')}`;
     if (result.missing > 0 && result.extra.length === 0) {
-      return `💪 ${t('english.writeMissing', { n: result.missing })}`;
+      return `${t('english.writeMissing', { n: result.missing })}`;
     }
-    return `💪 ${t('english.writeAlmost')}`;
+    return `${t('english.writeAlmost')}`;
   };
 
   const renderWriting = (): string => {
@@ -329,7 +330,7 @@ export function mountEnglishTestView(
                  <button type="button" class="btn btn--ghost" data-action="dictate-words">${escapeHtml(t('english.wordByWord'))}</button>`
               : `<p class="notice" style="margin:0;">${escapeHtml(t('english.noVoice'))}</p>`
           }
-          <button type="button" class="btn btn--ghost" data-action="toggle-hint" aria-expanded="${showHint}">💡 ${escapeHtml(t('english.hint'))}</button>
+          <button type="button" class="btn btn--ghost" data-action="toggle-hint" aria-expanded="${showHint}">${lineIcon('info', 16)} ${escapeHtml(t('english.hint'))}</button>
         </div>
         ${
           showHint
@@ -380,7 +381,7 @@ export function mountEnglishTestView(
     const canSpeak = isSpeechSynthesisSupported();
     return `
       <details class="surface-card english-phrases">
-        <summary><strong>🤝 ${escapeHtml(t('english.phrasesTitle'))}</strong></summary>
+        <summary><strong>${escapeHtml(t('english.phrasesTitle'))}</strong></summary>
         <p class="field-hint">${escapeHtml(t('english.phrasesHelp'))}</p>
         <ul class="english-phrase-list">
           ${HELPFUL_PHRASES.map(
@@ -446,11 +447,11 @@ export function mountEnglishTestView(
           interviewHeard !== null
             ? interviewHeard
               ? `<div class="english-feedback is-pass">
-                  <p class="english-feedback-title">🎉 ${escapeHtml(cheer('english.answerCheer', 3))}</p>
+                  <p class="english-feedback-title">${escapeHtml(cheer('english.answerCheer', 3))}</p>
                   <p class="field-hint" style="margin:0;">${escapeHtml(t('english.answerHeard'))}</p>
                   <p class="english-heard" lang="en">“${escapeHtml(interviewHeard)}”</p>
                 </div>`
-              : `<p class="notice notice--gold" style="margin:0;">💪 ${escapeHtml(t('english.answerNotHeard'))}</p>`
+              : `<p class="notice notice--gold" style="margin:0;">${escapeHtml(t('english.answerNotHeard'))}</p>`
             : ''
         }
         ${
@@ -533,7 +534,7 @@ export function mountEnglishTestView(
           </div>
         </div>
         ${renderWelcome()}
-        <div class="pill-bar" role="group" aria-label="${escapeHtml(t('english.tabs'))}" style="margin-block-end:1.15rem;">
+        <div class="pill-bar segmented" role="group" aria-label="${escapeHtml(t('english.tabs'))}" style="margin-block-end:1.15rem;">
           ${tabButton('reading', t('english.tabReading'))}
           ${tabButton('writing', t('english.tabWriting'))}
           ${tabButton('interview', t('english.tabInterview'))}
